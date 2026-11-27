@@ -24,6 +24,34 @@ test('RTC-006 RTC-007 build servido pelo backend calcula CBS/IBS e IS', async ({
   expect(failures).toEqual([]);
 });
 
+test('RTC-013 bases unificadas mostram três resultados, avisos e cenários restauráveis', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bases unificadas', exact: true }).click();
+  await page.getByRole('button', { name: 'Calcular bases unificadas' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 850.00');
+  await expect(page.getByLabel('Base SN', { exact: true })).toHaveText('R$ 1030.00');
+  await page.getByLabel('Cenário de exemplo').selectOption('1');
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Calcular bases unificadas' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 830.00');
+  await expect(page.getByRole('region', { name: 'Avisos do cálculo' })).toContainText('documento modelo 65');
+  await page.getByLabel('Produtos ou serviços (vProd)', { exact: true }).fill('200');
+  await page.getByRole('button', { name: 'Restaurar cenário' }).click();
+  await expect(page.getByLabel('Produtos ou serviços (vProd)', { exact: true })).toHaveValue('1000');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('RTC-013 formulário unificado recupera estado após falha de transporte', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bases unificadas', exact: true }).click();
+  await page.route('**/base-calculo-unificada', route => route.abort());
+  await page.getByRole('button', { name: 'Calcular bases unificadas' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível acessar a API');
+  await expect(page.getByRole('button', { name: 'Calcular bases unificadas' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'CBS / IBS', exact: true })).toBeEnabled();
+});
+
 test('RTC-007 SPA não intercepta API e se adapta a celular', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/exemplos/base-calculo');

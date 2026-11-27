@@ -52,6 +52,20 @@ Para desenvolvimento, execute o backend e, em outro terminal,
 `npm --prefix frontend run dev`. O proxy do Vite encaminha API e documentação
 para o backend na porta 3000.
 
+## Segundo pacote — bases unificadas
+
+A aba **Bases unificadas** consome `/calculadora/base-calculo/base-calculo-unificada`.
+Ela apresenta seleção de modelo 55/65 e natureza BEM/SERVICO, quinze componentes,
+três bases (RG, IS, SN), avisos do backend e o JSON da resposta. Há cenários de
+NF-e de bens, NFC-e com campos ignorados e serviço em NF-e, com botão para restaurar
+os valores. Não confunda serviço em NF-e com NFS-e: esta última ainda não foi portada.
+
+O cálculo unificado aceita bases negativas, trata nulos como zero e publica duas
+casas HALF_EVEN; essas regras não alteram os endpoints anteriores. Campos fora de
+contexto são ignorados com aviso, em vez de rejeitados. O catálogo Java termina em
+2033; não extrapolamos sua vigência. Os testes de navegador cobrem cenários, avisos,
+restauração e tela móvel. Nenhuma fórmula fiscal é executada no frontend.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e

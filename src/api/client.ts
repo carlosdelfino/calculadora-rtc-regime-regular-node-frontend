@@ -8,6 +8,8 @@
 export type CalculationKind = 'cbs-ibs-mercadorias' | 'is-mercadorias';
 export type CalculationInput = { anoFatoGerador: number; [field: string]: string | number };
 export type CalculationResult = { baseCalculo: string; nest_step: string };
+export type UnifiedCalculationInput = { anoFatoGerador: number; tipoDocumento: 55 | 65; natureza: string; [field: string]: string | number | null };
+export type UnifiedCalculationResult = { baseRG: string; baseIS: string; baseSN: string; avisos: string[]; nest_step: string };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -41,13 +43,33 @@ export class CalculatorClient {
    * @throws {Error} Timeout, falha de rede ou resposta incompatível.
    */
   async calculate(kind: CalculationKind, input: CalculationInput): Promise<CalculationResult> {
+    const payload = await this.post(kind, input);
+    if (typeof payload.baseCalculo !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return { baseCalculo: payload.baseCalculo, nest_step: payload.nest_step };
+  }
+
+  /**
+   * Solicita as três bases unificadas sem converter componentes em ponto flutuante.
+   * Valida o formato da resposta antes de expor valores e avisos aos componentes.
+   * @param input Contexto NF-e/NFC-e e componentes flat opcionais.
+   * @returns Bases fiscais publicadas e avisos do backend.
+   * @throws {ApiError} Rejeição do contexto ou dos componentes.
+   * @throws {Error} Transporte indisponível ou resposta incompatível.
+   */
+  async calculateUnified(input: UnifiedCalculationInput): Promise<UnifiedCalculationResult> {
+    const payload = await this.post('base-calculo-unificada', input);
+    if (typeof payload.baseRG !== 'string' || typeof payload.baseIS !== 'string' || typeof payload.baseSN !== 'string' || typeof payload.nest_step !== 'string' || !Array.isArray(payload.avisos) || !payload.avisos.every(item => typeof item === 'string')) throw new Error('Resposta inesperada da API.');
+    return { baseRG: payload.baseRG, baseIS: payload.baseIS, baseSN: payload.baseSN, avisos: payload.avisos, nest_step: payload.nest_step };
+  }
+
+  private async post(kind: string, input: CalculationInput | UnifiedCalculationInput): Promise<Record<string, unknown>> {
     const transport = this.transport;
     const response = await transport(`/calculadora/base-calculo/${kind}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
     });
     const payload = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
     if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
-    if (typeof payload.baseCalculo !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
     return payload;
   }
 }

@@ -32,6 +32,19 @@ test('RTC-006 cliente preserva erros e orientação da API', async () => {
   await assert.rejects(() => client.calculate('is-mercadorias', { anoFatoGerador: 2026 }), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_INPUT' && error.nextStep === 'Corrigir');
 });
 
+test('RTC-013 cliente unificado preserva contexto, decimais, bases e avisos', async () => {
+  const client = ClientFactory.createCalculator(async (url, options) => {
+    assert.equal(url, '/calculadora/base-calculo/base-calculo-unificada');
+    assert.equal(JSON.parse(String(options?.body)).vProd, '1.005');
+    return Response.json({ baseRG: '1.00', baseIS: '1.00', baseSN: '1.00', avisos: ['Campo ignorado'], nest_step: 'Revisar avisos' });
+  });
+  assert.deepEqual((await client.calculateUnified({ anoFatoGerador: 2026, tipoDocumento: 55, natureza: 'bem', vProd: '1.005' })).avisos, ['Campo ignorado']);
+  for (const payload of [null, [], {}, { baseRG: '1.00', baseIS: '1.00', baseSN: '1.00', avisos: [123], nest_step: 'Revisar' }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).calculateUnified({ anoFatoGerador: 2026, tipoDocumento: 55, natureza: 'bem' }), /inesperada/);
+  }
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_INPUT', message: 'Modelo inválido', details: [] }, nest_step: 'Corrigir' }, { status: 422 })).calculateUnified({ anoFatoGerador: 2026, tipoDocumento: 55, natureza: 'bem' }), ApiError);
+});
+
 test('RTC-006 cliente rejeita resposta inesperada e propaga falhas de rede', async () => {
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({})).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => { throw new Error('offline'); }).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /offline/);

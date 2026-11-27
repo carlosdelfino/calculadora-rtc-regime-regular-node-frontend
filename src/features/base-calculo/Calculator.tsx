@@ -10,6 +10,7 @@ import type { FormEvent } from 'react';
 import { ApiError, ClientFactory } from '../../api/client.ts';
 import type { CalculationResult } from '../../api/client.ts';
 import { examples, fieldLabels } from './examples.ts';
+import { UnifiedCalculator } from './UnifiedCalculator.tsx';
 
 const client = ClientFactory.createCalculator();
 
@@ -23,7 +24,7 @@ export function Calculator() {
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const example = examples[selected];
+  const example = examples[selected] || examples[0];
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,8 +41,8 @@ export function Calculator() {
   }
 
   return <>
-    <nav aria-label="Exemplos de cálculo">{examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => { setSelected(index); setResult(null); setError(''); }}>{item.label}</button>)}</nav>
-    <section className="workspace">
+    <nav aria-label="Exemplos de cálculo">{examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => { setSelected(index); setResult(null); setError(''); }}>{item.label}</button>)}<button aria-pressed={selected === 2} disabled={pending} onClick={() => { setSelected(2); setResult(null); setError(''); }}>Bases unificadas</button></nav>
+    {selected === 2 ? <UnifiedCalculator onBusyChange={setPending} /> : <section className="workspace">
       <form key={example.kind} onSubmit={calculate}>
         <h2>Base de cálculo · {example.label}</h2>
         <p>Valores em reais. Use ponto como separador decimal. Campos vazios equivalem a zero.</p>
@@ -62,6 +63,6 @@ export function Calculator() {
         <hr /><h3>Regras de vigência</h3><p>CBS/IBS a partir de 2026; IS a partir de 2027. PIS/COFINS somente até 2026 e ICMS/ISS somente até 2032.</p>
         <a href="/swagger">Swagger</a> · <a href="/redoc">ReDoc</a> · <a href="/openapi.json">OpenAPI</a>
       </aside>
-    </section>
+    </section>}
   </>;
 }
