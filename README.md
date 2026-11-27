@@ -13,6 +13,10 @@ Regime Regular**. Este repositório é um **submódulo** do monorepo
 e consome a API do repositório
 [calculadora-rtc-regime-regular-node-backend](https://github.com/carlosdelfino/calculadora-rtc-regime-regular-node-backend).
 
+## Requisitos
+
+- Node.js 22 (ver `.nvmrc` — com nvm: `nvm use`)
+
 ## Stack
 
 SPA rápida e leve:
