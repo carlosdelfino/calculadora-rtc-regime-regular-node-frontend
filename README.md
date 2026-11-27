@@ -4,6 +4,7 @@
 ![Language: Portuguese](https://img.shields.io/badge/Language-Portuguese-brightgreen.svg)
 ![Status](https://img.shields.io/badge/Status-Ongoing-yellow)
 ![Stack](https://img.shields.io/badge/Stack-Vite%20%2B%20TS%20%2B%20React-orange)
+![visitors](https://visitor-badge.laobi.icu/badge?page_id=RapportTecnologia.calculadora-rtc-regime-regular-node-frontend_readme)
 
 # Frontend — Calculadora RTC, Regime Regular (Node.js)
 
