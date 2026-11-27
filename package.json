@@ -1,14 +1,16 @@
 {
   "name": "calculadora-rtc-regime-regular-node-frontend",
   "version": "0.1.0",
-  "description": "SPA da Calculadora RTC (Reforma Tributária do Consumo) — Regime Regular. Vite + TypeScript + React Router + Redux Toolkit + Refine.",
+  "description": "Exemplos React e TypeScript da Calculadora RTC, gerados com Vite e servidos pelo backend.",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test": "vitest"
+    "build": "tsc --noEmit && vite build",
+    "build:install": "npm ci && npm run build",
+    "preview": "vite preview --outDir ../backend/public",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:e2e": "npm run build && playwright test"
   },
   "keywords": [
     "rtc",
@@ -25,5 +27,17 @@
   "license": "MIT",
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.18.6",
+    "@types/react": "19.1.10",
+    "@types/react-dom": "19.1.7",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
   }
 }

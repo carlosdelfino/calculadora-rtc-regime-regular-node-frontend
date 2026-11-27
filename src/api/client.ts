@@ -1,0 +1,59 @@
+/**
+ * Define o cliente tipado da calculadora e sua Factory.
+ * Permite trocar o transporte HTTP sem acoplar os formulários à infraestrutura.
+ * Author: Carlos Delfino
+ * Email: consultoria@carlosdelfino.eti.br
+ * WhatsApp: +55 (85) 98520-5490
+ */
+export type CalculationKind = 'cbs-ibs-mercadorias' | 'is-mercadorias';
+export type CalculationInput = { anoFatoGerador: number; [field: string]: string | number };
+export type CalculationResult = { baseCalculo: string; nest_step: string };
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly details: { field?: string }[];
+  readonly nextStep: string;
+  constructor(message: string, code: string, details: { field?: string }[], nextStep: string) {
+    super(message);
+    this.code = code;
+    this.details = details;
+    this.nextStep = nextStep;
+  }
+}
+
+/**
+ * Encapsula o contrato HTTP por meio de um transporte injetável.
+ * Não armazena entrada fiscal; cada chamada controla seu próprio timeout.
+ */
+export class CalculatorClient {
+  private readonly transport: typeof fetch;
+  constructor(transport: typeof fetch = fetch) {
+    this.transport = transport;
+  }
+
+  /**
+   * Solicita uma base de cálculo pela mesma origem do frontend.
+   * Delega validação fiscal ao backend e preserva strings decimais na serialização.
+   * @param kind Identificador do endpoint de mercadorias.
+   * @param input Ano e componentes monetários da operação.
+   * @returns Base e orientação recebidas da API.
+   * @throws {ApiError} Rejeição estruturada do backend.
+   * @throws {Error} Timeout, falha de rede ou resposta incompatível.
+   */
+  async calculate(kind: CalculationKind, input: CalculationInput): Promise<CalculationResult> {
+    const transport = this.transport;
+    const response = await transport(`/calculadora/base-calculo/${kind}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
+    if (typeof payload.baseCalculo !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload;
+  }
+}
+
+export class ClientFactory {
+  static createCalculator(transport: typeof fetch = fetch): CalculatorClient {
+    return new CalculatorClient(transport);
+  }
+}

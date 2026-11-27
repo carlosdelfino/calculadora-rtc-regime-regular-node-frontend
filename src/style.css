@@ -1,0 +1,71 @@
+/**
+ * Aplica a paleta Rapport aos exemplos e à versão de impressão.
+ * Mantém os formulários responsivos sem depender de um framework visual.
+ * Author: Carlos Delfino
+ * Email: consultoria@carlosdelfino.eti.br
+ * WhatsApp: +55 (85) 98520-5490
+ */
+:root {
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: #222;
+  --primary: #f05f40;
+  --card: #712d23;
+  --muted: #f7d4ca;
+  --gold: #fcc650;
+  line-height: 1.6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, main, footer { max-width: 1250px; margin: auto; padding: 28px; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ffffff26; gap: 20px; }
+.brand { font-weight: 800; letter-spacing: .18em; color: var(--primary); }
+.brand small { display: block; color: var(--muted); font-size: 10px; }
+.badge { font-size: 11px; border: 1px solid var(--gold); border-radius: 20px; padding: 6px 12px; color: var(--gold); }
+main { padding-top: 48px; }
+.eyebrow { color: var(--gold); font-size: 12px; letter-spacing: .14em; font-weight: 700; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.15; margin: 12px 0; }
+h2 { font-size: 21px; margin-top: 0; }
+h3 { font-size: 15px; color: var(--gold); }
+p { color: var(--muted); }
+.intro { max-width: 720px; }
+.notice { border-left: 3px solid var(--primary); padding: 12px 18px; background: #f05f4010; font-size: 14px; }
+nav { display: flex; gap: 12px; margin: 32px 0 22px; flex-wrap: wrap; }
+button { cursor: pointer; border: 1px solid #ffffff40; background: transparent; color: #fff; padding: 12px 20px; border-radius: 8px; font-weight: 600; }
+button[aria-pressed=true], .primary { background: var(--primary); border-color: var(--primary); color: #070404; }
+button:hover { border-color: #eb3812; }
+button:disabled { cursor: wait; opacity: .65; }
+.workspace { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start; }
+form, aside { background: var(--card); border: 1px solid #ffffff26; border-radius: 12px; padding: 28px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+input { width: 100%; border-radius: 6px; border: 1px solid #ffffff60; background: #222; color: #fff; font: inherit; padding: 11px; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.primary { margin-top: 24px; min-width: 180px; }
+a { color: var(--gold); }
+output { font-size: 32px; font-weight: 700; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+hr { border: 0; border-top: 1px solid #ffffff26; margin: 28px 0; }
+.error { color: #fff; border-left: 3px solid #fcc650; padding: 12px; background: #07040440; }
+footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
+
+@media (max-width: 800px) {
+  .workspace { grid-template-columns: 1fr; }
+  header { flex-wrap: wrap; }
+  main, header, footer { padding: 20px; }
+  form, aside { padding: 20px; }
+}
+
+@media (max-width: 420px) {
+  .fields { grid-template-columns: 1fr; }
+}
+
+@media print {
+  :root { color: #222; background: #fff; color-scheme: light; }
+  form, aside { background: #f7d4ca; color: #222; }
+  p, label, footer { color: #712d23; }
+  nav, button { display: none; }
+}

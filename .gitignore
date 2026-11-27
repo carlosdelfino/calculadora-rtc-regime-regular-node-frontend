@@ -8,6 +8,8 @@ yarn-error.log*
 coverage/
 dist/
 dist-ssr/
+test-results/
+playwright-report/
 *.log
 .DS_Store
 *.local
