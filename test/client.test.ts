@@ -45,6 +45,22 @@ test('RTC-013 cliente unificado preserva contexto, decimais, bases e avisos', as
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_INPUT', message: 'Modelo inválido', details: [] }, nest_step: 'Corrigir' }, { status: 422 })).calculateUnified({ anoFatoGerador: 2026, tipoDocumento: 55, natureza: 'bem' }), ApiError);
 });
 
+test('RTC-018 cliente NFS-e preserva contexto, documentos, bases nulas e erros de negócio', async () => {
+  const client = ClientFactory.createCalculator(async (url, options) => {
+    assert.equal(url, '/calculadora/base-calculo/base-calculo-unificada-nfse');
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body.documentos[0].vAjusteAplic, '0.005');
+    assert.equal(body.locacao.pCopropriedade, '10.5');
+    return Response.json({ baseRG: null, baseSN: '99.50', avisos: ['E1302 MEI'], erros: [{ codigo: 'EXXX-REGAP', mensagem: 'Regime ausente' }], nest_step: 'Revisar' });
+  });
+  const result = await client.calculateNfse({ anoFatoGerador: 2026, opSimpNac: 3, situacao: 'locacao9903', locacao: { pCopropriedade: '10.5', vTotOper: '1000', vDescIncondTot: '5', somaAjustesLocImoveis: '5' }, documentos: [{ tpAjusteBC: '101', vAjusteAplic: '0.005' }] });
+  assert.equal(result.baseRG, null); assert.equal(result.baseSN, '99.50'); assert.equal(result.erros[0].codigo, 'EXXX-REGAP');
+  for (const payload of [{ baseRG: 1, baseSN: '1.00', avisos: [], erros: [], nest_step: 'x' }, { baseRG: '1.00', baseSN: '1.00', avisos: [], erros: [{ codigo: 1, mensagem: 'x' }], nest_step: 'x' }, { baseRG: '1.00', baseSN: '1.00', avisos: [], erros: [] }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).calculateNfse({ anoFatoGerador: 2026, opSimpNac: 1, situacao: 'comum' }), /inesperada/);
+  }
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_INPUT', message: 'locacao obrigatória', details: [{ field: 'locacao' }] }, nest_step: 'Corrigir' }, { status: 422 })).calculateNfse({ anoFatoGerador: 2026, opSimpNac: 1, situacao: 'locacao9903' }), ApiError);
+});
+
 test('RTC-006 cliente rejeita resposta inesperada e propaga falhas de rede', async () => {
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({})).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => { throw new Error('offline'); }).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /offline/);

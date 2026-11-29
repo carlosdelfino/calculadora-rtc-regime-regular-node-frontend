@@ -52,6 +52,41 @@ test('RTC-013 formulário unificado recupera estado após falha de transporte', 
   await expect(page.getByRole('button', { name: 'CBS / IBS', exact: true })).toBeEnabled();
 });
 
+test('RTC-018 bases NFS-e mostram cenários, documentos editáveis e erros de negócio', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bases NFS-e', exact: true }).click();
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 80.00');
+  await expect(page.getByLabel('Base SN', { exact: true })).toHaveText('não aplicável');
+  await page.getByLabel('Cenário de exemplo').selectOption('1');
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 456.35');
+  await expect(page.getByLabel('Base SN', { exact: true })).toHaveText('R$ 460.00');
+  await page.getByRole('button', { name: 'Remover' }).first().click();
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 461.35');
+  await page.getByLabel('Cenário de exemplo').selectOption('2');
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('R$ 89.00');
+  await page.getByLabel('Cenário de exemplo').selectOption('3');
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByLabel('Base RG', { exact: true })).toHaveText('não aplicável');
+  await expect(page.getByRole('region', { name: 'Avisos do cálculo' })).toContainText('E1302');
+});
+
+test('RTC-018 formulário NFS-e apresenta erros estruturais e recupera o estado', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bases NFS-e', exact: true }).click();
+  await page.getByLabel('Situação da operação').selectOption('locacao9903');
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByRole('alert')).toContainText('locacao');
+  await expect(page.getByRole('button', { name: 'Calcular bases NFS-e' })).toBeEnabled();
+  await page.route('**/base-calculo-unificada-nfse', route => route.abort());
+  await page.getByLabel('Situação da operação').selectOption('comum');
+  await page.getByRole('button', { name: 'Calcular bases NFS-e' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível acessar a API');
+});
+
 test('RTC-007 SPA não intercepta API e se adapta a celular', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/exemplos/base-calculo');

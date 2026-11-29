@@ -11,6 +11,6 @@ import './style.css';
 
 createRoot(document.getElementById('root')!).render(<>
   <header><span className="brand">RAPPORT <small>TECNOLOGIA</small></span><span className="badge">HOMOLOGAÇÃO · MIGRAÇÃO PARCIAL</span></header>
-  <main><span className="eyebrow">REFORMA TRIBUTÁRIA DO CONSUMO</span><h1>Calculadora RTC</h1><p className="intro">Bases de cálculo do Regime Regular. Exemplos de integração para CBS, IBS e Imposto Seletivo.</p><p className="notice">Esta versão calcula bases de mercadorias e bases unificadas NF-e/NFC-e, não os tributos finais. Não substitui a implementação Java completa nem a validação fiscal.</p><Calculator /></main>
+  <main><span className="eyebrow">REFORMA TRIBUTÁRIA DO CONSUMO</span><h1>Calculadora RTC</h1><p className="intro">Bases de cálculo do Regime Regular. Exemplos de integração para CBS, IBS e Imposto Seletivo.</p><p className="notice">Esta versão calcula bases de mercadorias e bases unificadas NF-e/NFC-e e NFS-e, não os tributos finais. Não substitui a implementação Java completa nem a validação fiscal.</p><Calculator /></main>
   <footer>Rapport Tecnologia · Calculadora RTC · Port incremental da implementação Java</footer>
 </>);

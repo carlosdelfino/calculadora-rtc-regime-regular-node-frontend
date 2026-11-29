@@ -67,6 +67,20 @@ contexto são ignorados com aviso, em vez de rejeitados. O catálogo Java termin
 2033; não extrapolamos sua vigência. Os testes de navegador cobrem cenários, avisos,
 restauração e tela móvel. Nenhuma fórmula fiscal é executada no frontend.
 
+## Terceiro pacote — bases NFS-e
+
+A aba **Bases NFS-e** consome `/calculadora/base-calculo/base-calculo-unificada-nfse`.
+Ela apresenta opção pelo Simples Nacional, situação (comum, salão parceiro,
+locação 99.03), regime de apuração, cinco componentes do serviço, linhas
+editáveis de documentos de ajuste (adicionar/remover) e o grupo de locação.
+
+Os cenários cobrem não optante, optante ME/EPP com ajustes, locação com
+copropriedade e MEI. O painel mostra `baseRG`/`baseSN` (ou “não aplicável”
+quando nulas), `avisos` e `erros` de negócio com código e mensagem — que neste
+endpoint chegam com HTTP 200, ao contrário das rejeições estruturais 422.
+O teste de navegador remove uma linha de ajuste e recalcula; nenhuma fórmula
+fiscal é executada no frontend.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e

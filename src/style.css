@@ -61,6 +61,8 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
 .base-results dd { margin: 0; }
 aside li { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; margin-bottom: 10px; }
 select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.doc-row { display: grid; grid-template-columns: 110px 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 12px; }
+@media (max-width: 800px) { .doc-row { grid-template-columns: 1fr 1fr; } }
 
 @media (max-width: 800px) {
   .workspace { grid-template-columns: 1fr; }

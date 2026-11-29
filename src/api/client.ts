@@ -10,6 +10,15 @@ export type CalculationInput = { anoFatoGerador: number; [field: string]: string
 export type CalculationResult = { baseCalculo: string; nest_step: string };
 export type UnifiedCalculationInput = { anoFatoGerador: number; tipoDocumento: 55 | 65; natureza: string; [field: string]: string | number | null };
 export type UnifiedCalculationResult = { baseRG: string; baseIS: string; baseSN: string; avisos: string[]; nest_step: string };
+export type NfseDocumento = { tpAjusteBC: string; vAjusteAplic: string | number; xTpAjusteBC?: string | null };
+export type NfseLocacao = { pCopropriedade: string | number; vTotOper: string | number; vDescIncondTot: string | number; somaAjustesLocImoveis: string | number };
+export type NfseCalculationInput = {
+  anoFatoGerador: number; opSimpNac: number | string; situacao: string; regApIBSCBSSN?: number | string | null;
+  documentos?: NfseDocumento[] | null; locacao?: NfseLocacao | null;
+  [field: string]: unknown;
+};
+export type NfseBusinessError = { codigo: string; mensagem: string };
+export type NfseCalculationResult = { baseRG: string | null; baseSN: string | null; avisos: string[]; erros: NfseBusinessError[]; nest_step: string };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -62,7 +71,23 @@ export class CalculatorClient {
     return { baseRG: payload.baseRG, baseIS: payload.baseIS, baseSN: payload.baseSN, avisos: payload.avisos, nest_step: payload.nest_step };
   }
 
-  private async post(kind: string, input: CalculationInput | UnifiedCalculationInput): Promise<Record<string, unknown>> {
+  /**
+   * Solicita as bases unificadas NFS-e sem converter componentes em ponto flutuante.
+   * Distingue erros de negócio (HTTP 200 em `erros`) de rejeições estruturais (ApiError).
+   * @param input Contexto NFS-e, documentos de ajuste e dados de locação opcionais.
+   * @returns Bases RG/SN possivelmente nulas, avisos e erros de negócio do backend.
+   * @throws {ApiError} Rejeição estrutural do contexto, enums ou grupos.
+   * @throws {Error} Transporte indisponível ou resposta incompatível.
+   */
+  async calculateNfse(input: NfseCalculationInput): Promise<NfseCalculationResult> {
+    const payload = await this.post('base-calculo-unificada-nfse', input);
+    const baseOk = (value: unknown) => value === null || typeof value === 'string';
+    const errosOk = Array.isArray(payload.erros) && payload.erros.every(item => item && typeof item === 'object' && typeof (item as NfseBusinessError).codigo === 'string' && typeof (item as NfseBusinessError).mensagem === 'string');
+    if (!baseOk(payload.baseRG) || !baseOk(payload.baseSN) || !Array.isArray(payload.avisos) || !payload.avisos.every(item => typeof item === 'string') || !errosOk || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return { baseRG: payload.baseRG as string | null, baseSN: payload.baseSN as string | null, avisos: payload.avisos, erros: payload.erros as NfseBusinessError[], nest_step: payload.nest_step };
+  }
+
+  private async post(kind: string, input: CalculationInput | UnifiedCalculationInput | NfseCalculationInput): Promise<Record<string, unknown>> {
     const transport = this.transport;
     const response = await transport(`/calculadora/base-calculo/${kind}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
