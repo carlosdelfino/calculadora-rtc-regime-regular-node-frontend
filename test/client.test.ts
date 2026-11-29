@@ -61,6 +61,27 @@ test('RTC-018 cliente NFS-e preserva contexto, documentos, bases nulas e erros d
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_INPUT', message: 'locacao obrigatória', details: [{ field: 'locacao' }] }, nest_step: 'Corrigir' }, { status: 422 })).calculateNfse({ anoFatoGerador: 2026, opSimpNac: 1, situacao: 'locacao9903' }), ApiError);
 });
 
+test('RTC-020 cliente de pedágio serializa trechos, lê aviso e valida a resposta', async () => {
+  const tributo = { aliquota: 0.9, aliquotaEfetiva: 0.09, tributoCalculado: 0.18 };
+  const trecho = { numero: 1, municipio: 1200013, uf: 'AC', baseCalculo: 200, extensaoTrecho: 10, cbs: tributo, ibsEstadual: tributo, ibsMunicipal: tributo };
+  const total = { baseCalculo: 200, valorApurado: 1.8, valorDevido: 1.8, valorTributo: 1.8 };
+  const client = ClientFactory.createCalculator(async (url, options) => {
+    assert.equal(url, '/calculadora/pedagio');
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body.trechos[0].extensao, '10.5');
+    assert.equal(body.codigoMunicipioOrigem, 1200013);
+    return new Response(JSON.stringify({ trechos: [trecho], total: { cbsTotal: total, ibsEstadualTotal: total, ibsMunicipalTotal: total }, nest_step: 'Revisar' }), { status: 200, headers: { 'content-type': 'application/json', 'x-warning-dados-simulados': '1' } });
+  });
+  const input = { dataHoraEmissao: '2026-06-03T03:00:00-03:00', codigoMunicipioOrigem: 1200013, ufMunicipioOrigem: 'AC', cst: '000', cClassTrib: '000002', baseCalculo: '200', trechos: [{ numero: 1, municipio: 1200013, uf: 'AC', extensao: '10.5' }] };
+  const result = await client.calculatePedagio(input);
+  assert.equal(result.dadosSimulados, 1);
+  assert.equal(result.trechos[0].cbs.tributoCalculado, 0.18);
+  for (const payload of [{ trechos: 'x', total: {}, nest_step: 'x' }, { trechos: [], nest_step: 'x' }, { trechos: [{ ...trecho, cbs: { aliquota: 'x' } }], total: { cbsTotal: total, ibsEstadualTotal: total, ibsMunicipalTotal: total }, nest_step: 'x' }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).calculatePedagio(input), /inesperada/);
+  }
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'MUNICIPIO_NAO_ENCONTRADO', message: 'inexistente', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).calculatePedagio(input), (error: unknown) => error instanceof ApiError && error.code === 'MUNICIPIO_NAO_ENCONTRADO');
+});
+
 test('RTC-006 cliente rejeita resposta inesperada e propaga falhas de rede', async () => {
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({})).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => { throw new Error('offline'); }).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /offline/);

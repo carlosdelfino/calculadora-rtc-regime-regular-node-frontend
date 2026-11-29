@@ -19,6 +19,12 @@ export type NfseCalculationInput = {
 };
 export type NfseBusinessError = { codigo: string; mensagem: string };
 export type NfseCalculationResult = { baseRG: string | null; baseSN: string | null; avisos: string[]; erros: NfseBusinessError[]; nest_step: string };
+export type PedagioTrechoInput = { numero: number; municipio: number; uf: string; extensao: string | number };
+export type PedagioInput = { dataHoraEmissao: string; codigoMunicipioOrigem: number; ufMunicipioOrigem: string; cst: string; cClassTrib: string; baseCalculo: string | number; trechos: PedagioTrechoInput[] };
+export type PedagioTributo = { aliquota: number; aliquotaEfetiva: number; tributoCalculado: number };
+export type PedagioTrechoResult = { numero: number; municipio: number; uf: string; baseCalculo: number; extensaoTrecho: number; cbs: PedagioTributo; ibsEstadual: PedagioTributo; ibsMunicipal: PedagioTributo };
+export type PedagioTotal = { baseCalculo: number; valorApurado: number; valorDevido: number; valorTributo: number };
+export type PedagioResult = { dataHoraEmissao: string; municipioOrigem: number; ufMunicipioOrigem: string; cst: string; cClassTrib: string; baseCalculo: number; extensaoTotal: number; trechos: PedagioTrechoResult[]; total: { cbsTotal: PedagioTotal; ibsEstadualTotal: PedagioTotal; ibsMunicipalTotal: PedagioTotal }; dadosSimulados: number | null; nest_step: string };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -85,6 +91,31 @@ export class CalculatorClient {
     const errosOk = Array.isArray(payload.erros) && payload.erros.every(item => item && typeof item === 'object' && typeof (item as NfseBusinessError).codigo === 'string' && typeof (item as NfseBusinessError).mensagem === 'string');
     if (!baseOk(payload.baseRG) || !baseOk(payload.baseSN) || !Array.isArray(payload.avisos) || !payload.avisos.every(item => typeof item === 'string') || !errosOk || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
     return { baseRG: payload.baseRG as string | null, baseSN: payload.baseSN as string | null, avisos: payload.avisos, erros: payload.erros as NfseBusinessError[], nest_step: payload.nest_step };
+  }
+
+  /**
+   * Solicita o rateio de CBS/IBS por trecho de pedágio.
+   * Propaga o cabeçalho x-warning-dados-simulados como campo dadosSimulados.
+   * @param input Operação de pedágio com trechos geográficos.
+   * @returns Trechos rateados, totais por tributo e orientação do backend.
+   * @throws {ApiError} Rejeição estrutural (422) ou entidade não encontrada (404).
+   * @throws {Error} Transporte indisponível ou resposta incompatível.
+   */
+  async calculatePedagio(input: PedagioInput): Promise<PedagioResult> {
+    const transport = this.transport;
+    const response = await transport('/calculadora/pedagio', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+    });
+    const payload = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
+    const tributoOk = (value: unknown) => value && typeof value === 'object' && ['aliquota', 'aliquotaEfetiva', 'tributoCalculado'].every(key => typeof (value as PedagioTributo)[key as keyof PedagioTributo] === 'number');
+    const trechosOk = Array.isArray(payload.trechos) && payload.trechos.every((trecho: PedagioTrechoResult) => trecho && typeof trecho === 'object' && typeof trecho.numero === 'number' && typeof trecho.extensaoTrecho === 'number' && tributoOk(trecho.cbs) && tributoOk(trecho.ibsEstadual) && tributoOk(trecho.ibsMunicipal));
+    const totalOk = (value: unknown) => value && typeof value === 'object' && ['baseCalculo', 'valorApurado', 'valorDevido', 'valorTributo'].every(key => typeof (value as PedagioTotal)[key as keyof PedagioTotal] === 'number');
+    const warning = response.headers.get('x-warning-dados-simulados');
+    const total = payload.total as { cbsTotal?: unknown; ibsEstadualTotal?: unknown; ibsMunicipalTotal?: unknown } | undefined;
+    if (!trechosOk || !totalOk(total?.cbsTotal) || !totalOk(total?.ibsEstadualTotal) || !totalOk(total?.ibsMunicipalTotal) || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return { ...(payload as PedagioResult), dadosSimulados: warning === null ? null : Number(warning) };
   }
 
   private async post(kind: string, input: CalculationInput | UnifiedCalculationInput | NfseCalculationInput): Promise<Record<string, unknown>> {

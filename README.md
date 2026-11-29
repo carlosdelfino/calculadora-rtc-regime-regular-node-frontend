@@ -81,6 +81,20 @@ endpoint chegam com HTTP 200, ao contrário das rejeições estruturais 422.
 O teste de navegador remove uma linha de ajuste e recalcula; nenhuma fórmula
 fiscal é executada no frontend.
 
+## Quarto pacote — pedágio por trechos
+
+A aba **Pedágio** consome `/calculadora/pedagio`. Ela apresenta o cabeçalho da
+operação (emissão, origem, CST, cClassTrib e base) e linhas editáveis de trechos
+(número, UF, município IBGE e extensão), com adicionar/remover.
+
+Os cenários cobrem o vetor oficial AC→AL, um rateio por maior resto, município
+fora da UF (404 `MUNICIPIO_NAO_PERTENCE_UF`) e data fora da vigência do catálogo
+(404 `ALIQUOTA_NAO_ENCONTRADA` — hoje o catálogo cobre somente 2026). O painel
+mostra uma linha por trecho e tributo (alíquota, alíquota efetiva e valor) e os
+totais de CBS, IBS estadual e IBS municipal, além do JSON e do aviso de dados
+simulados quando presente no cabeçalho da resposta. Nenhuma fórmula fiscal é
+executada no frontend.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e

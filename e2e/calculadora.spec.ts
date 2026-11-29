@@ -87,6 +87,34 @@ test('RTC-018 formulário NFS-e apresenta erros estruturais e recupera o estado'
   await expect(page.getByRole('alert')).toContainText('Não foi possível acessar a API');
 });
 
+test('RTC-020 pedágio rateia trechos, mostra totais e recupera de erros', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pedágio', exact: true }).click();
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByLabel('Total CBS', { exact: true })).toHaveText('R$ 1.80');
+  await expect(page.getByLabel('Total IBS estadual', { exact: true })).toHaveText('R$ 0.20');
+  await page.getByLabel('Cenário de exemplo').selectOption('1');
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByLabel('Total CBS', { exact: true })).toHaveText('R$ 0.30');
+  await page.getByRole('button', { name: 'Adicionar trecho' }).click();
+  await page.getByLabel('Extensão do trecho').last().fill('5');
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByLabel('Total CBS', { exact: true })).toHaveText('R$ 0.30');
+  await page.getByLabel('Cenário de exemplo').selectOption('2');
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByRole('alert')).toContainText('MUNICIPIO_NAO_PERTENCE_UF');
+  await page.getByLabel('Cenário de exemplo').selectOption('3');
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByRole('alert')).toContainText('ALIQUOTA_NAO_ENCONTRADA');
+  await page.route('**/calculadora/pedagio', route => route.abort());
+  await page.getByLabel('Cenário de exemplo').selectOption('0');
+  await page.getByRole('button', { name: 'Calcular pedágio' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível acessar a API');
+  await expect(page.getByRole('button', { name: 'Calcular pedágio' })).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('RTC-007 SPA não intercepta API e se adapta a celular', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/exemplos/base-calculo');

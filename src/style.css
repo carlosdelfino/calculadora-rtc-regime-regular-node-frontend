@@ -81,3 +81,7 @@ select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
   p, label, footer { color: #712d23; }
   nav, button { display: none; }
 }
+.result-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+.result-table th, .result-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ffffff26; }
+.result-table th { color: var(--muted); font-weight: 600; }
+@media (max-width: 800px) { .result-table { font-size: 12px; } .result-table th, .result-table td { padding: 4px; } }
