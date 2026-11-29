@@ -95,6 +95,24 @@ totais de CBS, IBS estadual e IBS municipal, além do JSON e do aviso de dados
 simulados quando presente no cabeçalho da resposta. Nenhuma fórmula fiscal é
 executada no frontend.
 
+## Quinto pacote — apoio NFS-e
+
+A aba **Apoio NFS-e** consome os serviços de apoio do pacote `nfse/`:
+
+- **Base de cálculo simples** (`POST /calculadora/nfse/base-calculo`), com
+  quatro cenários restauráveis: vetor oficial 70.75, vigência 2033 (90.00),
+  base negativa e PIS em 2027 (ambos 422).
+- **Validar combinação** (`POST /calculadora/nfse/indicador-operacao/validate`)
+  com NBS, cClassTrib, cIndOp e cTribNac opcional de 4/6 dígitos.
+- **Consultas do catálogo** (`GET`): local da operação por indicador e data,
+  indicadores vigentes com filtro NBS e fallback, locais de fornecimento e de
+  incidência com filtro por código e situações/classificações por NBS com o
+  fallback `000001` do Java.
+
+O painel alterna entre valor monetário, resultado da validação, locais da
+operação e tabelas de catálogo, sempre com o contrato JSON expandível. Nenhuma
+regra de vigência ou de catálogo é replicada no navegador.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e
@@ -141,6 +159,10 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |
+| 2026-11-29 | 0.5.0 | Aba Pedágio com trechos editáveis e cenários restauráveis |
+| 2026-11-29 | 0.4.0 | Aba Bases NFS-e com documentos e locação 99.03 |
+| 2026-11-27 | 0.3.0 | Aba Bases unificadas NF-e/NFC-e com avisos e cenários |
 | 2026-11-27 | 0.1.0 | Inicialização do repositório |
 
 ![footer](https://capsule-render.vercel.app/api?type=waving&color=gradient&height=100&section=footer&animation=twinkling)

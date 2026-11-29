@@ -115,6 +115,25 @@ test('RTC-020 pedágio rateia trechos, mostra totais e recupera de erros', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('RTC-022 apoio NFS-e calcula base, valida combinação e consulta catálogo', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Apoio NFS-e', exact: true }).click();
+  await page.getByRole('button', { name: 'Calcular base' }).click();
+  await expect(page.locator('output').first()).toHaveText('R$ 70.75');
+  await page.getByLabel('Cenário da base').selectOption('2');
+  await page.getByRole('button', { name: 'Calcular base' }).click();
+  await expect(page.getByRole('alert')).toContainText('Base de cálculo não pode ser negativa');
+  await page.getByRole('button', { name: 'Validar combinação' }).click();
+  await expect(page.locator('output').first()).toHaveText('Combinação válida');
+  await page.getByRole('button', { name: 'Consultar' }).click();
+  await expect(page.locator('output').first()).toContainText('Local do domicílio principal do adquirente');
+  await page.getByLabel('Consulta', { exact: true }).selectOption('situacoes');
+  await page.getByRole('button', { name: 'Consultar' }).click();
+  await expect(page.getByRole('table')).toContainText('Tributação integral');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('RTC-007 SPA não intercepta API e se adapta a celular', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/exemplos/base-calculo');

@@ -82,6 +82,32 @@ test('RTC-020 cliente de pedágio serializa trechos, lê aviso e valida a respos
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'MUNICIPIO_NAO_ENCONTRADO', message: 'inexistente', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).calculatePedagio(input), (error: unknown) => error instanceof ApiError && error.code === 'MUNICIPIO_NAO_ENCONTRADO');
 });
 
+test('RTC-022 cliente de apoio NFS-e chama POSTs, GETs tipados e propaga erros', async () => {
+  const chamadas: string[] = [];
+  const client = ClientFactory.createCalculator(async url => {
+    chamadas.push(String(url));
+    if (String(url).endsWith('base-calculo')) return Response.json({ baseCalculo: 70.75, nest_step: 'ok' });
+    if (String(url).endsWith('indicador-operacao/validate')) return Response.json({ valido: true, nbs: '115021000', cClassTrib: '000001', cIndOp: '100301', cTribNac: '0101', dataOcorrenciaFatoGerador: '2026-01-01', nest_step: 'ok' });
+    if (String(url).includes('local-operacao')) return Response.json({ cIndOp: '100301', dataOcorrenciaFatoGerador: '2026-01-01', codigoLocalFornecimento: 11, localFornecimento: 'x', codigoLocalIncidencia: 2, localIncidencia: 'y', nest_step: 'ok' });
+    if (String(url).includes('indicador-operacao')) return Response.json([{ cIndOp: '100301', tipoOperacao: 't', codigoLocalFornecimento: 11, localFornecimento: 'x', codigoLocalIncidencia: 2, localIncidencia: 'y', prestacaoServicoOnerosa: true, adquirenteExterior: false }]);
+    if (String(url).includes('locais')) return Response.json([{ codigo: 1, descricao: 'x' }]);
+    return Response.json([{ codigoSituacaoTributaria: '000', descricaoSituacaoTributaria: 's', codigoClassificacaoTributaria: '000001', descricaoClassificacaoTributaria: 'c' }]);
+  });
+  assert.equal((await client.calcularBaseNfse({ anoFatoGerador: 2026, valorServico: '100.00' })).baseCalculo, 70.75);
+  assert.equal((await client.validarIndicadorOperacao({ nbs: '115021000', cClassTrib: '000001', cIndOp: '100301', cTribNac: '0101', dataOcorrenciaFatoGerador: '2026-01-01' })).valido, true);
+  assert.equal((await client.consultarLocalOperacao('100301', '2026-01-01')).codigoLocalFornecimento, 11);
+  assert.equal((await client.consultarIndicadoresOperacao('2026-01-01', '115021000'))[0].prestacaoServicoOnerosa, true);
+  assert.equal((await client.consultarLocais('locais-fornecimento', 14))[0].codigo, 1);
+  assert.equal((await client.consultarSituacoesClassificacoes('115021000', '2026-01-01'))[0].codigoClassificacaoTributaria, '000001');
+  assert.ok(chamadas.some(url => url.includes('nbs=115021000')));
+  for (const acao of [
+    () => ClientFactory.createCalculator(async () => Response.json({ baseCalculo: '70.75', nest_step: 'x' })).calcularBaseNfse({ anoFatoGerador: 2026, valorServico: '1' }),
+    () => ClientFactory.createCalculator(async () => Response.json({ valido: 'sim' })).validarIndicadorOperacao({ nbs: '1', cClassTrib: '1', cIndOp: '1', dataOcorrenciaFatoGerador: '2026-01-01' }),
+    () => ClientFactory.createCalculator(async () => Response.json({})).consultarIndicadoresOperacao('2026-01-01'),
+  ]) await assert.rejects(acao, /inesperada/);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NBS_NAO_ENCONTRADA', message: 'x', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).consultarSituacoesClassificacoes('999999999', '2026-01-01'), (error: unknown) => error instanceof ApiError && error.code === 'NBS_NAO_ENCONTRADA');
+});
+
 test('RTC-006 cliente rejeita resposta inesperada e propaga falhas de rede', async () => {
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({})).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => { throw new Error('offline'); }).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /offline/);

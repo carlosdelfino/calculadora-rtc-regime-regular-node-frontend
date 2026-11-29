@@ -13,6 +13,7 @@ import { examples, fieldLabels } from './examples.ts';
 import { UnifiedCalculator } from './UnifiedCalculator.tsx';
 import { NfseCalculator } from './NfseCalculator.tsx';
 import { PedagioCalculator } from './PedagioCalculator.tsx';
+import { NfseApoioCalculator } from './NfseApoioCalculator.tsx';
 
 const client = ClientFactory.createCalculator();
 
@@ -43,8 +44,8 @@ export function Calculator() {
   }
 
   return <>
-    <nav aria-label="Exemplos de cálculo">{examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => { setSelected(index); setResult(null); setError(''); }}>{item.label}</button>)}<button aria-pressed={selected === 2} disabled={pending} onClick={() => { setSelected(2); setResult(null); setError(''); }}>Bases unificadas</button><button aria-pressed={selected === 3} disabled={pending} onClick={() => { setSelected(3); setResult(null); setError(''); }}>Bases NFS-e</button><button aria-pressed={selected === 4} disabled={pending} onClick={() => { setSelected(4); setResult(null); setError(''); }}>Pedágio</button></nav>
-    {selected === 2 ? <UnifiedCalculator onBusyChange={setPending} /> : selected === 3 ? <NfseCalculator onBusyChange={setPending} /> : selected === 4 ? <PedagioCalculator onBusyChange={setPending} /> : <section className="workspace">
+    <nav aria-label="Exemplos de cálculo">{examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => { setSelected(index); setResult(null); setError(''); }}>{item.label}</button>)}<button aria-pressed={selected === 2} disabled={pending} onClick={() => { setSelected(2); setResult(null); setError(''); }}>Bases unificadas</button><button aria-pressed={selected === 3} disabled={pending} onClick={() => { setSelected(3); setResult(null); setError(''); }}>Bases NFS-e</button><button aria-pressed={selected === 4} disabled={pending} onClick={() => { setSelected(4); setResult(null); setError(''); }}>Pedágio</button><button aria-pressed={selected === 5} disabled={pending} onClick={() => { setSelected(5); setResult(null); setError(''); }}>Apoio NFS-e</button></nav>
+    {selected === 2 ? <UnifiedCalculator onBusyChange={setPending} /> : selected === 3 ? <NfseCalculator onBusyChange={setPending} /> : selected === 4 ? <PedagioCalculator onBusyChange={setPending} /> : selected === 5 ? <NfseApoioCalculator onBusyChange={setPending} /> : <section className="workspace">
       <form key={example.kind} onSubmit={calculate}>
         <h2>Base de cálculo · {example.label}</h2>
         <p>Valores em reais. Use ponto como separador decimal. Campos vazios equivalem a zero.</p>

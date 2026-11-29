@@ -25,6 +25,14 @@ export type PedagioTributo = { aliquota: number; aliquotaEfetiva: number; tribut
 export type PedagioTrechoResult = { numero: number; municipio: number; uf: string; baseCalculo: number; extensaoTrecho: number; cbs: PedagioTributo; ibsEstadual: PedagioTributo; ibsMunicipal: PedagioTributo };
 export type PedagioTotal = { baseCalculo: number; valorApurado: number; valorDevido: number; valorTributo: number };
 export type PedagioResult = { dataHoraEmissao: string; municipioOrigem: number; ufMunicipioOrigem: string; cst: string; cClassTrib: string; baseCalculo: number; extensaoTotal: number; trechos: PedagioTrechoResult[]; total: { cbsTotal: PedagioTotal; ibsEstadualTotal: PedagioTotal; ibsMunicipalTotal: PedagioTotal }; dadosSimulados: number | null; nest_step: string };
+export type NfseBaseInput = { anoFatoGerador: number; valorServico: string | number; descontoIncondicional?: string | number; vCalcReeRepRes?: string | number; vCalcDedRedIBSCBS?: string | number; iss?: string | number; pis?: string | number; cofins?: string | number };
+export type NfseBaseResult = { baseCalculo: number; nest_step: string };
+export type NfseValidacaoInput = { nbs: string; cClassTrib: string; cIndOp: string; cTribNac?: string; dataOcorrenciaFatoGerador: string };
+export type NfseValidacaoResult = { cTribNac: string | null; cIndOp: string; cClassTrib: string; nbs: string; dataOcorrenciaFatoGerador: string; valido: boolean; nest_step: string };
+export type NfseIndicador = { cIndOp: string; tipoOperacao: string; codigoLocalFornecimento: number | null; localFornecimento: string | null; codigoLocalIncidencia: number | null; localIncidencia: string | null; prestacaoServicoOnerosa: boolean | null; adquirenteExterior: boolean | null };
+export type NfseLocalOperacao = { cIndOp: string; dataOcorrenciaFatoGerador: string; codigoLocalFornecimento: number | null; localFornecimento: string | null; codigoLocalIncidencia: number | null; localIncidencia: string | null; nest_step: string };
+export type NfseCodigoDescricao = { codigo: number; descricao: string };
+export type NfseSituacaoClassificacao = { codigoSituacaoTributaria: string; descricaoSituacaoTributaria: string; codigoClassificacaoTributaria: string; descricaoClassificacaoTributaria: string };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -116,6 +124,83 @@ export class CalculatorClient {
     const total = payload.total as { cbsTotal?: unknown; ibsEstadualTotal?: unknown; ibsMunicipalTotal?: unknown } | undefined;
     if (!trechosOk || !totalOk(total?.cbsTotal) || !totalOk(total?.ibsEstadualTotal) || !totalOk(total?.ibsMunicipalTotal) || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
     return { ...(payload as PedagioResult), dadosSimulados: warning === null ? null : Number(warning) };
+  }
+
+  /**
+   * Solicita a base de cálculo simples da NFS-e (integra menos não-integra).
+   * @param input Ano, valor do serviço e deduções opcionais.
+   * @returns Base como número JSON e orientação do backend.
+   * @throws {ApiError} Vigência, dedução proibida ou base negativa.
+   * @throws {Error} Transporte indisponível ou resposta incompatível.
+   */
+  async calcularBaseNfse(input: NfseBaseInput): Promise<NfseBaseResult> {
+    const payload = await this.nfsePost('base-calculo', input);
+    if (typeof payload.baseCalculo !== 'number' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return { baseCalculo: payload.baseCalculo, nest_step: payload.nest_step };
+  }
+
+  /**
+   * Valida a combinação NBS + cClassTrib + cIndOp (+ cTribNac) na data.
+   * @param input Campos da combinação conforme NfseValidacaoIndicadorOperacaoInput.
+   * @returns Eco dos campos e o booleano `valido`.
+   * @throws {ApiError} Campos obrigatórios ausentes ou mal formatados.
+   */
+  async validarIndicadorOperacao(input: NfseValidacaoInput): Promise<NfseValidacaoResult> {
+    const payload = await this.nfsePost('indicador-operacao/validate', input);
+    if (typeof payload.valido !== 'boolean' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as NfseValidacaoResult;
+  }
+
+  /** Consulta o local da operação do indicador vigente na data. */
+  async consultarLocalOperacao(cIndOp: string, data: string): Promise<NfseLocalOperacao> {
+    const payload = await this.get(`/calculadora/nfse/local-operacao?cIndOp=${encodeURIComponent(cIndOp)}&dataOcorrenciaFatoGerador=${encodeURIComponent(data)}`);
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload) || typeof (payload as NfseLocalOperacao).codigoLocalIncidencia === 'undefined') throw new Error('Resposta inesperada da API.');
+    return payload as NfseLocalOperacao;
+  }
+
+  /** Lista indicadores de operação vigentes; `nbs` filtra por vínculo com fallback do backend. */
+  async consultarIndicadoresOperacao(data: string, nbs?: string): Promise<NfseIndicador[]> {
+    const query = nbs ? `&nbs=${encodeURIComponent(nbs)}` : '';
+    const payload = await this.get(`/calculadora/nfse/indicador-operacao?dataOcorrenciaFatoGerador=${encodeURIComponent(data)}${query}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof item === 'object' && typeof (item as NfseIndicador).cIndOp === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NfseIndicador[];
+  }
+
+  /** Lista locais de fornecimento ou de incidência; `codigo` filtra um único valor. */
+  async consultarLocais(recurso: 'locais-fornecimento' | 'locais-incidencia', codigo?: number | string): Promise<NfseCodigoDescricao[]> {
+    const query = codigo === undefined || codigo === null || codigo === '' ? '' : `?codigo=${encodeURIComponent(String(codigo))}`;
+    const payload = await this.get(`/calculadora/nfse/${recurso}${query}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NfseCodigoDescricao).codigo === 'number' && typeof (item as NfseCodigoDescricao).descricao === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NfseCodigoDescricao[];
+  }
+
+  /** Lista situações e classificações tributárias vinculadas a um NBS na data. */
+  async consultarSituacoesClassificacoes(nbs: string, data: string): Promise<NfseSituacaoClassificacao[]> {
+    const payload = await this.get(`/calculadora/nfse/situacoes-classificacoes-tributarias?nbs=${encodeURIComponent(nbs)}&data=${encodeURIComponent(data)}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NfseSituacaoClassificacao).codigoSituacaoTributaria === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NfseSituacaoClassificacao[];
+  }
+
+  private async nfsePost(recurso: string, input: NfseBaseInput | NfseValidacaoInput): Promise<Record<string, unknown>> {
+    const transport = this.transport;
+    const response = await transport(`/calculadora/nfse/${recurso}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+    });
+    const payload = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
+    return payload;
+  }
+
+  private async get(path: string): Promise<unknown> {
+    const transport = this.transport;
+    const response = await transport(path, { signal: AbortSignal.timeout(15000) });
+    const payload = await response.json();
+    if (!response.ok) {
+      const erro = (payload as { error?: { message?: string; code?: string; details?: { field?: string }[] }; nest_step?: string })?.error;
+      throw new ApiError(erro?.message || 'Falha na API.', erro?.code || 'HTTP_ERROR', erro?.details || [], (payload as { nest_step?: string })?.nest_step || 'Tente novamente.');
+    }
+    return payload;
   }
 
   private async post(kind: string, input: CalculationInput | UnifiedCalculationInput | NfseCalculationInput): Promise<Record<string, unknown>> {
