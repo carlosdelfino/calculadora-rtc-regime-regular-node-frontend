@@ -112,3 +112,30 @@ test('RTC-006 cliente rejeita resposta inesperada e propaga falhas de rede', asy
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({})).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => { throw new Error('offline'); }).calculate('is-mercadorias', { anoFatoGerador: 2027 }), /offline/);
 });
+
+test('RTC-023 cliente de dados abertos chama GETs tipados e propaga erros', async () => {
+  const chamadas: string[] = [];
+  const client = ClientFactory.createCalculator(async url => {
+    chamadas.push(String(url));
+    if (String(url).endsWith('/ufs')) return Response.json([{ codigo: 12, sigla: 'AC', nome: 'ACRE' }]);
+    if (String(url).includes('ufs/municipios')) return Response.json([{ codigo: 1200013, nome: 'Acrelândia' }]);
+    if (String(url).includes('ncm/vigentes')) return Response.json([{ ncm: '24021000', descricao: 'Cigarro' }]);
+    if (String(url).includes('/ncm?')) return Response.json({ tributadoPeloImpostoSeletivo: true, temAliquotaAdValorem: false, temAliquotaAdRem: true, aliquotaAdValorem: null, aliquotaAdRem: 21.3, capitulo: 'Fumo', posicao: 'x', subposicao: 'y', item: 'z', subitem: 'w', unidade: 'VN', nest_step: 'ok' });
+    if (String(url).includes('/nbs?')) return Response.json({ tributadoPeloImpostoSeletivo: false, temAliquotaAdValorem: false, aliquotaAdValorem: null, capitulo: 'a', posicao: 'b', subposicao1: 'c', subposicao2: 'd', item: 'e', nest_step: 'ok' });
+    return Response.json([{ codigo: '115021000', descricao: 'Serviço' }]);
+  });
+  assert.equal((await client.consultarUfsAbertos())[0].sigla, 'AC');
+  assert.equal((await client.consultarMunicipiosAbertos('AC'))[0].nome, 'Acrelândia');
+  assert.equal((await client.consultarNcmAberto('24021000', '2027-01-01')).aliquotaAdRem, 21.3);
+  assert.equal((await client.consultarNcmsVigentesAbertos('2026-01-01'))[0].ncm, '24021000');
+  assert.equal((await client.consultarNbsAberto('115021000', '2026-01-01')).tributadoPeloImpostoSeletivo, false);
+  assert.equal((await client.listarNbsAbertas('2026-01-01'))[0].codigo, '115021000');
+  assert.equal((await client.listarNbsAplicaveisAbertas('000001', '2026-01-01'))[0].codigo, '115021000');
+  assert.ok(chamadas.some(url => url.includes('siglaUf=AC')) && chamadas.some(url => url.includes('cClassTrib=000001')));
+  for (const acao of [
+    () => ClientFactory.createCalculator(async () => Response.json({})).consultarUfsAbertos(),
+    () => ClientFactory.createCalculator(async () => Response.json({ tributadoPeloImpostoSeletivo: 'sim' })).consultarNcmAberto('24021000', '2027-01-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({})).listarNbsAbertas('2026-01-01'),
+  ]) await assert.rejects(acao, /inesperada/);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NCM_NAO_ENCONTRADA', message: 'x', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).consultarNcmAberto('99999999', '2026-01-01'), (error: unknown) => error instanceof ApiError && error.code === 'NCM_NAO_ENCONTRADA');
+});

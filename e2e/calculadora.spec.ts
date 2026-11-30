@@ -144,3 +144,20 @@ test('RTC-007 SPA não intercepta API e se adapta a celular', async ({ page, req
   expect((await missing.json()).error.code).toBe('NOT_FOUND');
   expect((await request.get('/assets/missing.js')).status()).toBe(404);
 });
+
+test('RTC-024 dados abertos consulta NCM tributado e lista NBS aplicáveis', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dados abertos', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.locator('output').first()).toHaveText('sim');
+  await expect(page.locator('.base-results')).toContainText('21.3 VN');
+  await page.getByLabel('Listagem', { exact: true }).selectOption('aplicaveis');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(page.locator('output').first()).toContainText('NBS');
+  await page.getByLabel('Nomenclatura', { exact: true }).selectOption('nbs');
+  await page.getByLabel('Código', { exact: true }).fill('115021000');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.locator('output').first()).toHaveText('não');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

@@ -33,6 +33,12 @@ export type NfseIndicador = { cIndOp: string; tipoOperacao: string; codigoLocalF
 export type NfseLocalOperacao = { cIndOp: string; dataOcorrenciaFatoGerador: string; codigoLocalFornecimento: number | null; localFornecimento: string | null; codigoLocalIncidencia: number | null; localIncidencia: string | null; nest_step: string };
 export type NfseCodigoDescricao = { codigo: number; descricao: string };
 export type NfseSituacaoClassificacao = { codigoSituacaoTributaria: string; descricaoSituacaoTributaria: string; codigoClassificacaoTributaria: string; descricaoClassificacaoTributaria: string };
+export type UfAberta = { codigo: number; sigla: string; nome: string };
+export type MunicipioAberto = { codigo: number; nome: string };
+export type NcmAberto = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdValorem: boolean; temAliquotaAdRem: boolean; aliquotaAdValorem: number | null; aliquotaAdRem: number | null; capitulo: string | null; posicao: string | null; subposicao: string | null; item: string | null; subitem: string | null; unidade: string | null; nest_step: string };
+export type NcmVigente = { ncm: string; descricao: string };
+export type NbsAberta = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdValorem: boolean; aliquotaAdValorem: number | null; capitulo: string | null; posicao: string | null; subposicao1: string | null; subposicao2: string | null; item: string | null; nest_step: string };
+export type NbsLista = { codigo: string; descricao: string };
 
 export class ApiError extends Error {
   readonly code: string;
@@ -179,6 +185,55 @@ export class CalculatorClient {
     const payload = await this.get(`/calculadora/nfse/situacoes-classificacoes-tributarias?nbs=${encodeURIComponent(nbs)}&data=${encodeURIComponent(data)}`);
     if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NfseSituacaoClassificacao).codigoSituacaoTributaria === 'string')) throw new Error('Resposta inesperada da API.');
     return payload as NfseSituacaoClassificacao[];
+  }
+
+  /** Lista as UFs do catálogo IBGE de dados abertos. */
+  async consultarUfsAbertos(): Promise<UfAberta[]> {
+    const payload = await this.get('/calculadora/dados-abertos/ufs');
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as UfAberta).sigla === 'string' && typeof (item as UfAberta).codigo === 'number')) throw new Error('Resposta inesperada da API.');
+    return payload as UfAberta[];
+  }
+
+  /** Lista os municípios de uma UF; UF desconhecida retorna lista vazia, como no Java. */
+  async consultarMunicipiosAbertos(siglaUf: string): Promise<MunicipioAberto[]> {
+    const payload = await this.get(`/calculadora/dados-abertos/ufs/municipios?siglaUf=${encodeURIComponent(siglaUf)}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as MunicipioAberto).codigo === 'number' && typeof (item as MunicipioAberto).nome === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as MunicipioAberto[];
+  }
+
+  /** Consulta um NCM: hierarquia de descrições e alíquotas do Imposto Seletivo. */
+  async consultarNcmAberto(ncm: string, data: string): Promise<NcmAberto> {
+    const payload = await this.get(`/calculadora/dados-abertos/ncm?ncm=${encodeURIComponent(ncm)}&data=${encodeURIComponent(data)}`);
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload) || typeof (payload as NcmAberto).tributadoPeloImpostoSeletivo !== 'boolean') throw new Error('Resposta inesperada da API.');
+    return payload as NcmAberto;
+  }
+
+  /** Lista os NCMs completos (8 dígitos) vigentes na data. */
+  async consultarNcmsVigentesAbertos(data: string): Promise<NcmVigente[]> {
+    const payload = await this.get(`/calculadora/dados-abertos/ncm/vigentes?data=${encodeURIComponent(data)}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NcmVigente).ncm === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NcmVigente[];
+  }
+
+  /** Consulta uma NBS: hierarquia de descrições e alíquota ad valorem do IS. */
+  async consultarNbsAberto(nbs: string, data: string): Promise<NbsAberta> {
+    const payload = await this.get(`/calculadora/dados-abertos/nbs?nbs=${encodeURIComponent(nbs)}&data=${encodeURIComponent(data)}`);
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload) || typeof (payload as NbsAberta).tributadoPeloImpostoSeletivo !== 'boolean') throw new Error('Resposta inesperada da API.');
+    return payload as NbsAberta;
+  }
+
+  /** Lista as NBS completas (9 dígitos) vigentes na data. */
+  async listarNbsAbertas(data: string): Promise<NbsLista[]> {
+    const payload = await this.get(`/calculadora/dados-abertos/nbs/lista?data=${encodeURIComponent(data)}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NbsLista).codigo === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NbsLista[];
+  }
+
+  /** Lista as NBS aplicáveis a uma classificação tributária CBS/IBS na data. */
+  async listarNbsAplicaveisAbertas(cClassTrib: string, data: string): Promise<NbsLista[]> {
+    const payload = await this.get(`/calculadora/dados-abertos/nbs-aplicaveis?cClassTrib=${encodeURIComponent(cClassTrib)}&data=${encodeURIComponent(data)}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as NbsLista).codigo === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as NbsLista[];
   }
 
   private async nfsePost(recurso: string, input: NfseBaseInput | NfseValidacaoInput): Promise<Record<string, unknown>> {

@@ -113,6 +113,21 @@ O painel alterna entre valor monetário, resultado da validação, locais da
 operação e tabelas de catálogo, sempre com o contrato JSON expandível. Nenhuma
 regra de vigência ou de catálogo é replicada no navegador.
 
+## Sexto pacote — dados abertos
+
+A aba **Dados abertos** consome o pacote `dados-abertos/`:
+
+- **Consultar nomenclatura**: NCM (`GET /calculadora/dados-abertos/ncm`) ou NBS
+  (`GET /calculadora/dados-abertos/nbs`) com hierarquia de descrições e
+  tributação pelo Imposto Seletivo por data de referência.
+- **Listagens do catálogo** (`GET`): UFs, municípios por UF, NCMs vigentes,
+  NBS vigentes e NBS aplicáveis por `cClassTrib`.
+
+O painel mostra a sinalização de tributação, as alíquotas ad valorem/ad rem,
+a hierarquia textual e tabelas de catálogo limitadas aos primeiros itens, com
+o contrato JSON expandível. Nenhuma regra de vigência é replicada no
+navegador.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e
@@ -160,6 +175,7 @@ Siga os documentos do monorepo:
 | Data | Versão | Descrição |
 |---|---|---|
 | 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |
+| 2026-11-30 | 0.7.0 | Aba Dados abertos: consultas NCM/NBS e listagens de catálogo; RTC-024 validado |
 | 2026-11-29 | 0.5.0 | Aba Pedágio com trechos editáveis e cenários restauráveis |
 | 2026-11-29 | 0.4.0 | Aba Bases NFS-e com documentos e locação 99.03 |
 | 2026-11-27 | 0.3.0 | Aba Bases unificadas NF-e/NFC-e com avisos e cenários |
