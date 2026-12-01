@@ -161,3 +161,33 @@ test('RTC-024 dados abertos consulta NCM tributado e lista NBS aplicáveis', asy
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('RTC-027 classificações detalham cClassTrib, validam DF-e e listam árvore CST', async ({ page }) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Classificações', exact: true }).click();
+  await page.getByRole('button', { name: 'Detalhar' }).click();
+  const resultado = page.locator('aside');
+  await expect(resultado.locator('.base-results')).toContainText('60% / 60% / 60%');
+  await expect(resultado.locator('.base-results')).toContainText('NF-e (55)');
+  await page.getByRole('button', { name: 'Validar para DF-e' }).click();
+  await expect(resultado.locator('output').first()).toHaveText('não');
+  await page.getByLabel('DF-e para validação').selectOption('NF-e');
+  await page.getByRole('button', { name: 'Validar para DF-e' }).click();
+  await expect(resultado.locator('output').first()).toHaveText('sim');
+  await page.getByLabel('Filtrar por DF-e').selectOption('NF-e');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(resultado.locator('output').first()).toContainText('CSTs');
+  await expect(resultado.locator('summary').first()).toContainText('000 · Tributação integral');
+  await page.getByLabel('Cenário de uso').selectOption({ label: 'Imposto Seletivo (000001) · 2027' });
+  await page.getByLabel('Visão').selectOption('todas');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(resultado.locator('.notice')).toContainText('x-warning-dados-simulados = 1');
+  await page.getByLabel('Cenário de uso').selectOption({ label: 'Classificação inexistente · erro 404' });
+  await page.getByRole('button', { name: 'Detalhar' }).click();
+  await expect(page.getByRole('alert')).toContainText('CLASSIFICACAO_NAO_ENCONTRADA');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(failures).toEqual([]);
+});

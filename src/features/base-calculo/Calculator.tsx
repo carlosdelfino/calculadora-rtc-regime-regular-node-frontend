@@ -15,8 +15,22 @@ import { NfseCalculator } from './NfseCalculator.tsx';
 import { PedagioCalculator } from './PedagioCalculator.tsx';
 import { NfseApoioCalculator } from './NfseApoioCalculator.tsx';
 import { DadosAbertosCalculator } from './DadosAbertosCalculator.tsx';
+import { ClassificacoesCalculator } from './ClassificacoesCalculator.tsx';
 
 const client = ClientFactory.createCalculator();
+
+/**
+ * Registro das abas de exemplos especializados, exibidas após os exemplos de mercadorias.
+ * Nova funcionalidade: crie o componente da feature e acrescente uma entrada aqui.
+ */
+const featureTabs: { label: string; Component: (props: { onBusyChange: (busy: boolean) => void }) => import('react').JSX.Element }[] = [
+  { label: 'Bases unificadas', Component: UnifiedCalculator },
+  { label: 'Bases NFS-e', Component: NfseCalculator },
+  { label: 'Pedágio', Component: PedagioCalculator },
+  { label: 'Apoio NFS-e', Component: NfseApoioCalculator },
+  { label: 'Dados abertos', Component: DadosAbertosCalculator },
+  { label: 'Classificações', Component: ClassificacoesCalculator },
+];
 
 /**
  * Apresenta exemplos de integração com estado local de envio e resposta.
@@ -29,6 +43,8 @@ export function Calculator() {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const example = examples[selected] || examples[0];
+  const feature = featureTabs[selected - examples.length];
+  const select = (index: number) => { setSelected(index); setResult(null); setError(''); };
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,8 +61,11 @@ export function Calculator() {
   }
 
   return <>
-    <nav aria-label="Exemplos de cálculo">{examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => { setSelected(index); setResult(null); setError(''); }}>{item.label}</button>)}<button aria-pressed={selected === 2} disabled={pending} onClick={() => { setSelected(2); setResult(null); setError(''); }}>Bases unificadas</button><button aria-pressed={selected === 3} disabled={pending} onClick={() => { setSelected(3); setResult(null); setError(''); }}>Bases NFS-e</button><button aria-pressed={selected === 4} disabled={pending} onClick={() => { setSelected(4); setResult(null); setError(''); }}>Pedágio</button><button aria-pressed={selected === 5} disabled={pending} onClick={() => { setSelected(5); setResult(null); setError(''); }}>Apoio NFS-e</button><button aria-pressed={selected === 6} disabled={pending} onClick={() => { setSelected(6); setResult(null); setError(''); }}>Dados abertos</button></nav>
-    {selected === 2 ? <UnifiedCalculator onBusyChange={setPending} /> : selected === 3 ? <NfseCalculator onBusyChange={setPending} /> : selected === 4 ? <PedagioCalculator onBusyChange={setPending} /> : selected === 5 ? <NfseApoioCalculator onBusyChange={setPending} /> : selected === 6 ? <DadosAbertosCalculator onBusyChange={setPending} /> : <section className="workspace">
+    <nav aria-label="Exemplos de cálculo">
+      {examples.map((item, index) => <button key={item.kind} aria-pressed={selected === index} disabled={pending} onClick={() => select(index)}>{item.label}</button>)}
+      {featureTabs.map((tab, index) => <button key={tab.label} aria-pressed={selected === examples.length + index} disabled={pending} onClick={() => select(examples.length + index)}>{tab.label}</button>)}
+    </nav>
+    {feature ? <feature.Component onBusyChange={setPending} /> : <section className="workspace">
       <form key={example.kind} onSubmit={calculate}>
         <h2>Base de cálculo · {example.label}</h2>
         <p>Valores em reais. Use ponto como separador decimal. Campos vazios equivalem a zero.</p>

@@ -39,6 +39,24 @@ export type NcmAberto = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdVa
 export type NcmVigente = { ncm: string; descricao: string };
 export type NbsAberta = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdValorem: boolean; aliquotaAdValorem: number | null; capitulo: string | null; posicao: string | null; subposicao1: string | null; subposicao2: string | null; item: string | null; nest_step: string };
 export type NbsLista = { codigo: string; descricao: string };
+export type ConjuntoTributos = 'cbs-ibs' | 'is';
+export type ClassificacaoResumo = { codigo: string; descricao: string };
+export type SituacaoAninhada = { id: number; codigo: string; descricao: string; classificacoesTributarias: ClassificacaoResumo[] };
+export type TipoDfeClassificacao = { tipo: number; sigla: string; descricao: string };
+export type ClassificacaoTributaria = {
+  codigo: string; descricao: string; tipoAliquota?: string; nomenclatura?: string; descricaoTratamentoTributario?: string;
+  incompativelComSuspensao: boolean; exigeGrupoDesoneracao: boolean; possuiPercentualReducao: boolean;
+  indicaApropriacaoCreditoAdquirenteCbs: boolean; indicaApropriacaoCreditoAdquirenteIbs: boolean;
+  indicaCreditoPresumidoFornecedor: boolean; indicaCreditoPresumidoAdquirente: boolean;
+  creditoOperacaoAntecedente?: string; percentualReducaoCbs?: number; percentualReducaoIbsUf?: number; percentualReducaoIbsMun?: number;
+  tipoReceitaBrutaSimplesNacional?: number; tiposDfeClassificacao: TipoDfeClassificacao[]; dataAtualizacao?: string; nest_step?: string;
+};
+export type ClassificacoesLista = { itens: ClassificacaoTributaria[]; dadosSimulados: number | null };
+export type ValidadeDfe = { siglaDfeInformado: string; validoParaSiglaDfeInformado: boolean; nomenclatura?: string; exigeGrupoTributacaoRegular: boolean; permiteDiferimento: boolean; possibilidadeCreditoPresumido: boolean; exigeGrupoIbsCbs: boolean; nest_step: string };
+
+const BASE_DADOS_ABERTOS = '/calculadora/dados-abertos';
+const query = (params: Record<string, string | undefined>) => new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== '')).toString();
+const isClassificacao = (item: unknown): item is ClassificacaoTributaria => !!item && typeof item === 'object' && typeof (item as ClassificacaoTributaria).codigo === 'string' && typeof (item as ClassificacaoTributaria).possuiPercentualReducao === 'boolean' && Array.isArray((item as ClassificacaoTributaria).tiposDfeClassificacao);
 
 export class ApiError extends Error {
   readonly code: string;
@@ -236,6 +254,60 @@ export class CalculatorClient {
     return payload as NbsLista[];
   }
 
+  /**
+   * Lista os CSTs com suas classificações (árvore CST → cClassTrib).
+   * @param conjunto CBS/IBS ou Imposto Seletivo.
+   * @param data Data de referência AAAA-MM-DD.
+   * @param siglaDfe Sigla opcional do DF-e em qualquer formato (ex.: "NF-e").
+   * @returns Situações ordenadas por CST, cada uma com suas classificações.
+   * @throws {ApiError} Data inválida ou sigla desconhecida (SIGLA_DFE_NAO_ENCONTRADA).
+   */
+  async consultarCstsComClassificacoes(conjunto: ConjuntoTributos, data: string, siglaDfe?: string): Promise<SituacaoAninhada[]> {
+    const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/situacoes-tributarias/${conjunto}?${query({ siglaDfe, data })}`);
+    if (!Array.isArray(payload) || !payload.every(item => item && typeof (item as SituacaoAninhada).codigo === 'string' && Array.isArray((item as SituacaoAninhada).classificacoesTributarias))) throw new Error('Resposta inesperada da API.');
+    return payload as SituacaoAninhada[];
+  }
+
+  /**
+   * Lista as classificações vigentes de um conjunto de tributos.
+   * @param conjunto CBS/IBS ou Imposto Seletivo.
+   * @param data Data de referência AAAA-MM-DD.
+   * @returns Classificações e o aviso de dados simulados (cabeçalho x-warning-dados-simulados).
+   */
+  async consultarClassificacoes(conjunto: ConjuntoTributos, data: string): Promise<ClassificacoesLista> {
+    const { payload, headers } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/${conjunto === 'is' ? 'imposto-seletivo' : 'cbs-ibs'}?${query({ data })}`);
+    if (!Array.isArray(payload) || !payload.every(isClassificacao)) throw new Error('Resposta inesperada da API.');
+    const warning = headers.get('x-warning-dados-simulados');
+    return { itens: payload, dadosSimulados: warning === null ? null : Number(warning) };
+  }
+
+  /**
+   * Consulta uma classificação por código (cClassTrib).
+   * @throws {ApiError} Inexistente na data (CLASSIFICACAO_NAO_ENCONTRADA, 404).
+   */
+  async consultarClassificacaoPorCodigo(conjunto: ConjuntoTributos, cClassTrib: string, data: string): Promise<ClassificacaoTributaria> {
+    const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/${conjunto}/class-trib/${encodeURIComponent(cClassTrib)}?${query({ data })}`);
+    if (!isClassificacao(payload)) throw new Error('Resposta inesperada da API.');
+    return payload;
+  }
+
+  /** Lista as classificações de um CST; CST desconhecido retorna lista vazia. */
+  async consultarClassificacoesPorCst(conjunto: ConjuntoTributos, cst: string, data: string): Promise<ClassificacaoTributaria[]> {
+    const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/${conjunto === 'is' ? 'imposto-seletivo' : 'cbs-ibs'}/${encodeURIComponent(cst)}?${query({ data })}`);
+    if (!Array.isArray(payload) || !payload.every(isClassificacao)) throw new Error('Resposta inesperada da API.');
+    return payload;
+  }
+
+  /**
+   * Verifica se uma classificação CBS/IBS é válida para um tipo de DF-e e quais grupos o documento exige.
+   * @throws {ApiError} Classificação inexistente (404) ou sigla desconhecida (422).
+   */
+  async consultarValidadeDfe(siglaDfe: string, cClassTrib: string, data: string): Promise<ValidadeDfe> {
+    const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/cbs-ibs/${encodeURIComponent(siglaDfe)}/${encodeURIComponent(cClassTrib)}?${query({ data })}`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as ValidadeDfe).validoParaSiglaDfeInformado !== 'boolean' || typeof (payload as ValidadeDfe).nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as ValidadeDfe;
+  }
+
   private async nfsePost(recurso: string, input: NfseBaseInput | NfseValidacaoInput): Promise<Record<string, unknown>> {
     const transport = this.transport;
     const response = await transport(`/calculadora/nfse/${recurso}`, {
@@ -248,6 +320,10 @@ export class CalculatorClient {
   }
 
   private async get(path: string): Promise<unknown> {
+    return (await this.getResposta(path)).payload;
+  }
+
+  private async getResposta(path: string): Promise<{ payload: unknown; headers: Headers }> {
     const transport = this.transport;
     const response = await transport(path, { signal: AbortSignal.timeout(15000) });
     const payload = await response.json();
@@ -255,7 +331,7 @@ export class CalculatorClient {
       const erro = (payload as { error?: { message?: string; code?: string; details?: { field?: string }[] }; nest_step?: string })?.error;
       throw new ApiError(erro?.message || 'Falha na API.', erro?.code || 'HTTP_ERROR', erro?.details || [], (payload as { nest_step?: string })?.nest_step || 'Tente novamente.');
     }
-    return payload;
+    return { payload, headers: response.headers };
   }
 
   private async post(kind: string, input: CalculationInput | UnifiedCalculationInput | NfseCalculationInput): Promise<Record<string, unknown>> {

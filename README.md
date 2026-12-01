@@ -128,12 +128,28 @@ a hierarquia textual e tabelas de catálogo limitadas aos primeiros itens, com
 o contrato JSON expandível. Nenhuma regra de vigência é replicada no
 navegador.
 
+## Sétimo pacote — classificações tributárias
+
+A aba **Classificações** consome as consultas de CST e `cClassTrib`:
+
+- **Cenários de uso** restauráveis: medicamentos (200032, redução de 60%),
+  tributação integral em NFS-e, Simples Nacional (410002), Imposto Seletivo em
+  2027 e classificação inexistente (404).
+- **Detalhar classificação**: tratamento, percentuais de redução por tributo,
+  créditos e DF-e admitidos (CBS/IBS ou IS).
+- **Validar para DF-e**: se a classificação vale para o documento e quais grupos
+  (IBS/CBS, diferimento, crédito presumido) ele exige.
+- **Listar**: árvore CST → classificações filtrada por DF-e, todas as
+  classificações vigentes (com aviso de dados simulados do IS) ou as de um CST.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e
   transporte `fetch` injetável para testes.
 - `src/features/base-calculo/`: exemplos declarativos, rótulos e formulário;
   componentes monetários são enviados como strings sem conversão para Number.
+- `featureTabs` em `src/features/base-calculo/Calculator.tsx`: registro
+  declarativo das abas; uma nova funcionalidade entra com uma linha.
 - `src/main.tsx`: composição da aplicação; `src/style.css`: paleta Rapport.
 
 Para ampliar, implemente primeiro serviço e contrato no backend; depois adicione
@@ -175,6 +191,7 @@ Siga os documentos do monorepo:
 | Data | Versão | Descrição |
 |---|---|---|
 | 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |
+| 2026-12-01 | 0.8.0 | Aba Classificações (detalhe, validade por DF-e, árvore CST) e registro declarativo de abas; RTC-027 validado |
 | 2026-11-30 | 0.7.0 | Aba Dados abertos: consultas NCM/NBS e listagens de catálogo; RTC-024 validado |
 | 2026-11-29 | 0.5.0 | Aba Pedágio com trechos editáveis e cenários restauráveis |
 | 2026-11-29 | 0.4.0 | Aba Bases NFS-e com documentos e locação 99.03 |

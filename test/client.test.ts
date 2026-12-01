@@ -139,3 +139,39 @@ test('RTC-023 cliente de dados abertos chama GETs tipados e propaga erros', asyn
   ]) await assert.rejects(acao, /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NCM_NAO_ENCONTRADA', message: 'x', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).consultarNcmAberto('99999999', '2026-01-01'), (error: unknown) => error instanceof ApiError && error.code === 'NCM_NAO_ENCONTRADA');
 });
+
+test('RTC-027 cliente de classificações monta rotas, propaga warning e valida contratos', async () => {
+  const chamadas: string[] = [];
+  const classificacao = { codigo: '200032', descricao: 'Medicamentos', incompativelComSuspensao: false, exigeGrupoDesoneracao: false, possuiPercentualReducao: true, indicaApropriacaoCreditoAdquirenteCbs: true, indicaApropriacaoCreditoAdquirenteIbs: true, indicaCreditoPresumidoFornecedor: false, indicaCreditoPresumidoAdquirente: false, percentualReducaoCbs: 60, tiposDfeClassificacao: [{ tipo: 55, sigla: 'NF-e', descricao: 'Nota' }] };
+  const client = ClientFactory.createCalculator(async url => {
+    const caminho = String(url);
+    chamadas.push(caminho);
+    if (caminho.includes('situacoes-tributarias')) return Response.json([{ id: 1, codigo: '000', descricao: 'Integral', classificacoesTributarias: [{ codigo: '000001', descricao: 'A' }] }]);
+    if (caminho.includes('/class-trib/')) return Response.json({ ...classificacao, nest_step: 'ok' });
+    if (caminho.includes('/NFS-e/')) return Response.json({ siglaDfeInformado: 'NFS-e', validoParaSiglaDfeInformado: false, exigeGrupoTributacaoRegular: false, permiteDiferimento: false, possibilidadeCreditoPresumido: false, exigeGrupoIbsCbs: true, nest_step: 'ok' });
+    return Response.json([classificacao], { headers: caminho.includes('imposto-seletivo?') ? { 'x-warning-dados-simulados': '1' } : {} });
+  });
+  assert.equal((await client.consultarCstsComClassificacoes('cbs-ibs', '2027-01-01', 'NF-e'))[0].classificacoesTributarias[0].codigo, '000001');
+  await client.consultarCstsComClassificacoes('is', '2027-01-01');
+  assert.equal((await client.consultarClassificacoes('is', '2027-01-01')).dadosSimulados, 1);
+  assert.equal((await client.consultarClassificacoes('cbs-ibs', '2026-01-01')).dadosSimulados, null);
+  assert.equal((await client.consultarClassificacaoPorCodigo('cbs-ibs', '200032', '2026-01-01')).percentualReducaoCbs, 60);
+  assert.equal((await client.consultarClassificacoesPorCst('is', '000', '2027-01-01')).length, 1);
+  assert.equal((await client.consultarValidadeDfe('NFS-e', '200032', '2026-01-01')).validoParaSiglaDfeInformado, false);
+  assert.deepEqual(chamadas, [
+    '/calculadora/dados-abertos/situacoes-tributarias/cbs-ibs?siglaDfe=NF-e&data=2027-01-01',
+    '/calculadora/dados-abertos/situacoes-tributarias/is?data=2027-01-01',
+    '/calculadora/dados-abertos/classificacoes-tributarias/imposto-seletivo?data=2027-01-01',
+    '/calculadora/dados-abertos/classificacoes-tributarias/cbs-ibs?data=2026-01-01',
+    '/calculadora/dados-abertos/classificacoes-tributarias/cbs-ibs/class-trib/200032?data=2026-01-01',
+    '/calculadora/dados-abertos/classificacoes-tributarias/imposto-seletivo/000?data=2027-01-01',
+    '/calculadora/dados-abertos/classificacoes-tributarias/cbs-ibs/NFS-e/200032?data=2026-01-01',
+  ]);
+  for (const acao of [
+    () => ClientFactory.createCalculator(async () => Response.json([{ codigo: '000' }])).consultarCstsComClassificacoes('cbs-ibs', '2026-01-01'),
+    () => ClientFactory.createCalculator(async () => Response.json([{ codigo: '000001', possuiPercentualReducao: 'sim' }])).consultarClassificacoes('cbs-ibs', '2026-01-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({ codigo: '000001' })).consultarClassificacaoPorCodigo('is', '000001', '2027-01-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({ validoParaSiglaDfeInformado: true })).consultarValidadeDfe('NFE', '000001', '2026-01-01'),
+  ]) await assert.rejects(acao, /inesperada/);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'SIGLA_DFE_NAO_ENCONTRADA', message: 'Sigla DFe inválida: XX', details: [{ field: 'siglaDfe' }] }, nest_step: 'Corrigir' }, { status: 422 })).consultarValidadeDfe('XX', '000001', '2026-01-01'), (error: unknown) => error instanceof ApiError && error.code === 'SIGLA_DFE_NAO_ENCONTRADA');
+});
