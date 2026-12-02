@@ -39,6 +39,18 @@ export type NcmAberto = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdVa
 export type NcmVigente = { ncm: string; descricao: string };
 export type NbsAberta = { tributadoPeloImpostoSeletivo: boolean; temAliquotaAdValorem: boolean; aliquotaAdValorem: number | null; capitulo: string | null; posicao: string | null; subposicao1: string | null; subposicao2: string | null; item: string | null; nest_step: string };
 export type NbsLista = { codigo: string; descricao: string };
+export type Fundamentacao = { codigoClassificacaoTributaria: string; descricaoClassificacaoTributaria: string; codigoSituacaoTributaria: string; descricaoSituacaoTributaria: string; conjuntoTributo: string; texto: string; textoCurto?: string; referenciaNormativa?: string };
+export type AliquotaAberta = { aliquotaReferencia: number; aliquotaPropria?: number; formaAplicacao?: string };
+export type AliquotaResultado = { item: AliquotaAberta; dadosSimulados: number | null };
+export type TipoDfe = { codigo: string; titulo: string; modelo?: string; ordem: number; suportado: boolean; permiteNcmZero: boolean };
+export type GrupoDfe = { id: string; titulo: string; tipos: TipoDfe[]; ordem: number };
+export type Ator = { id: number; descricao: string; ordem: number };
+export type GrupoAtor = { id: number; descricao: string; ordem: number; atores: Ator[] };
+export type NomenclaturaAberta = { siglaDfe: string; cClassTrib: string; data: string; nomenclatura: 'SEM' | 'NCM' | 'NBS' | 'MISTO' | 'EXCECAO_NCM' | 'EXCECAO_NBS'; obrigatorio: boolean; ncmOpcional: boolean; nbsOpcional: boolean; nest_step?: string };
+export type Transferencia = { valor: number; inicioVigencia: string; fimVigencia?: string };
+export type ValidacaoAplicavel = { cClassTrib: string; nbs?: string; ncm?: string; dataOcorrenciaFatoGerador: string; valido: boolean; nest_step?: string };
+export type VersaoApp = { versaoApp: string; descricaoVersaoApp: string; versaoDb: string; descricaoVersaoDb: string; dataVersaoDb: string; ambiente: string; nest_step?: string };
+export type PapelAtor = 'FORNECEDOR' | 'ADQUIRENTE';
 export type ConjuntoTributos = 'cbs-ibs' | 'is';
 export type ClassificacaoResumo = { codigo: string; descricao: string };
 export type SituacaoAninhada = { id: number; codigo: string; descricao: string; classificacoesTributarias: ClassificacaoResumo[] };
@@ -306,6 +318,80 @@ export class CalculatorClient {
     const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/cbs-ibs/${encodeURIComponent(siglaDfe)}/${encodeURIComponent(cClassTrib)}?${query({ data })}`);
     if (!payload || typeof payload !== 'object' || typeof (payload as ValidadeDfe).validoParaSiglaDfeInformado !== 'boolean' || typeof (payload as ValidadeDfe).nest_step !== 'string') throw new Error('Resposta inesperada da API.');
     return payload as ValidadeDfe;
+  }
+
+  /** Fundamentações legais vigentes (exceto Imposto Seletivo), ordenadas por cClassTrib. */
+  async consultarFundamentacoesLegais(data: string): Promise<Fundamentacao[]> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/fundamentacoes-legais?${query({ data })}`);
+    if (!Array.isArray(payload) || !payload.every(f => typeof f?.codigoClassificacaoTributaria === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as Fundamentacao[];
+  }
+
+  /** Alíquota de referência por ente: união (CBS), UF (IBS estadual) ou município (IBS municipal). */
+  async consultarAliquota(ente: 'uniao' | 'uf' | 'municipio', codigo: string | undefined, data: string): Promise<AliquotaResultado> {
+    const rota = ente === 'uniao' ? 'aliquota-uniao' : ente === 'uf' ? 'aliquota-uf' : 'aliquota-municipio';
+    const parametro = ente === 'uf' ? { codigoUf: codigo } : ente === 'municipio' ? { codigoMunicipio: codigo } : {};
+    const { payload, headers } = await this.getResposta(`${BASE_DADOS_ABERTOS}/${rota}?${query({ ...parametro, data })}`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as AliquotaAberta).aliquotaReferencia !== 'number') throw new Error('Resposta inesperada da API.');
+    const { nest_step: _omit, ...item } = payload as AliquotaAberta & { nest_step?: string };
+    const warning = headers.get('x-warning-dados-simulados');
+    return { item, dadosSimulados: warning === null ? null : Number(warning) };
+  }
+
+  /** Tipos de DF-e vigentes agrupados por grupo (cache público de 1h). */
+  async consultarGruposDfe(data?: string): Promise<GrupoDfe[]> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/dfe/grupos?${query({ data })}`);
+    if (!Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    return payload as GrupoDfe[];
+  }
+
+  /** Atores vigentes agrupados por grupo, com filtro opcional FORNECEDOR/ADQUIRENTE. */
+  async consultarGruposAtores(data: string, papel?: PapelAtor): Promise<GrupoAtor[]> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/ator/grupos?${query({ data, papel })}`);
+    if (!Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    return payload as GrupoAtor[];
+  }
+
+  /** Nomenclatura exigida pela classificação para o tipo de DF-e (NCM/NBS/MISTO/exceções/SEM). */
+  async consultarNomenclatura(siglaDfe: string, cClassTrib: string, data: string): Promise<NomenclaturaAberta> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/nomenclatura/${encodeURIComponent(siglaDfe)}/${encodeURIComponent(cClassTrib)}?${query({ data })}`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as NomenclaturaAberta).nomenclatura !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as NomenclaturaAberta;
+  }
+
+  /** Histórico completo de redutores de compra governamental e transferências CBS/IBS. */
+  async consultarHistorico(recurso: 'redutores-compra-governamental' | 'transferencias-cbs' | 'transferencias-ibs'): Promise<Transferencia[]> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/${recurso}`);
+    if (!Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    return payload as Transferencia[];
+  }
+
+  /** Valida se uma NBS (9 dígitos) ou NCM (8 dígitos) é aplicável à classificação na data. */
+  async validarAplicavel(tipo: 'nbs' | 'ncm', cClassTrib: string, codigo: string, dataOcorrenciaFatoGerador: string): Promise<ValidacaoAplicavel> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/${tipo}-aplicavel?${query({ cClassTrib, [tipo]: codigo, dataOcorrenciaFatoGerador })}`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as ValidacaoAplicavel).valido !== 'boolean') throw new Error('Resposta inesperada da API.');
+    return payload as ValidacaoAplicavel;
+  }
+
+  /** Códigos cClassTrib aplicáveis a uma NBS; NBS inexistente retorna 404. */
+  async listarClassificacoesPorNbs(nbs: string, data: string): Promise<string[]> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/nbs?${query({ nbs, data })}`);
+    if (!Array.isArray(payload) || !payload.every(c => typeof c === 'string')) throw new Error('Resposta inesperada da API.');
+    return payload as string[];
+  }
+
+  /** Classificações CBS/IBS filtradas por atores (fornecedor/adquirente) e tipo de DF-e. */
+  async consultarClassificacoesPorAtores(data: string, filtro: { fornecedor?: string; adquirente?: string; siglaDfe?: string } = {}): Promise<ClassificacaoTributaria[]> {
+    const { payload } = await this.getResposta(`${BASE_DADOS_ABERTOS}/classificacoes-tributarias/cbs-ibs/por-atores?${query({ data, ...filtro })}`);
+    if (!Array.isArray(payload) || !payload.every(isClassificacao)) throw new Error('Resposta inesperada da API.');
+    return payload;
+  }
+
+  /** Versão da aplicação e da base de dados (VERSAO_BASE_DADO). */
+  async consultarVersao(): Promise<VersaoApp> {
+    const payload = await this.get(`${BASE_DADOS_ABERTOS}/versao`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as VersaoApp).versaoDb !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as VersaoApp;
   }
 
   private async nfsePost(recurso: string, input: NfseBaseInput | NfseValidacaoInput): Promise<Record<string, unknown>> {

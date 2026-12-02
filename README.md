@@ -142,6 +142,22 @@ A aba **Classificações** consome as consultas de CST e `cClassTrib`:
 - **Listar**: árvore CST → classificações filtrada por DF-e, todas as
   classificações vigentes (com aviso de dados simulados do IS) ou as de um CST.
 
+## Oitavo pacote — dados abertos auxiliares
+
+A aba **Auxiliares** consome o subconjunto final do `DadosAbertosController`:
+
+- **Consulta parametrizada** com cenários restauráveis: nomenclatura por DF-e
+  (ex.: `NF-e` + `200038` → `EXCECAO_NCM`), validadores NBS (9 dígitos) e NCM
+  (8 dígitos) por fato gerador, alíquota de referência por ente (União, UF ou
+  município por código IBGE) e fundamentações legais vigentes.
+- **Catálogos e cronogramas**: grupos de DF-e, grupos de atores com filtro de
+  papel (Fornecedor/Adquirente), classificações por NBS e por atores,
+  redutores de compra governamental, transferências CBS/IBS e versão da base.
+
+O painel mostra o resultado estruturado (nomenclatura, obrigatoriedade,
+alíquotas, cronogramas e metadados de versão) com o contrato JSON expandível
+e o erro seguro da API. Nenhuma regra de vigência é replicada no navegador.
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e
@@ -190,6 +206,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-02 | 0.9.0 | Aba Auxiliares: nomenclatura, validadores NBS/NCM, alíquota por ente, grupos DF-e/atores, fundamentações, cronogramas e versão da base; RTC-029 validado |
 | 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |
 | 2026-12-01 | 0.8.0 | Aba Classificações (detalhe, validade por DF-e, árvore CST) e registro declarativo de abas; RTC-027 validado |
 | 2026-11-30 | 0.7.0 | Aba Dados abertos: consultas NCM/NBS e listagens de catálogo; RTC-024 validado |

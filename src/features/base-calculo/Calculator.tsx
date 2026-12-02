@@ -16,6 +16,7 @@ import { PedagioCalculator } from './PedagioCalculator.tsx';
 import { NfseApoioCalculator } from './NfseApoioCalculator.tsx';
 import { DadosAbertosCalculator } from './DadosAbertosCalculator.tsx';
 import { ClassificacoesCalculator } from './ClassificacoesCalculator.tsx';
+import { AuxiliaresCalculator } from './AuxiliaresCalculator.tsx';
 
 const client = ClientFactory.createCalculator();
 
@@ -30,6 +31,7 @@ const featureTabs: { label: string; Component: (props: { onBusyChange: (busy: bo
   { label: 'Apoio NFS-e', Component: NfseApoioCalculator },
   { label: 'Dados abertos', Component: DadosAbertosCalculator },
   { label: 'Classificações', Component: ClassificacoesCalculator },
+  { label: 'Auxiliares', Component: AuxiliaresCalculator },
 ];
 
 /**

@@ -191,3 +191,46 @@ test('RTC-027 classificações detalham cClassTrib, validam DF-e e listam árvor
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(failures).toEqual([]);
 });
+
+test('RTC-029 auxiliares: nomenclatura, validador NBS, alíquota e catálogos', async ({ page }) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Auxiliares', exact: true }).click();
+  const resultado = page.locator('aside');
+  // nomenclatura: exceção NCM em NF-e (cenário restaurado por padrão)
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('EXCECAO_NCM');
+  // validador NBS aplicável
+  await page.getByLabel('Operação', { exact: true }).selectOption('aplicavel');
+  await page.getByLabel('cClassTrib', { exact: true }).fill('200028');
+  await page.getByLabel('Código', { exact: true }).fill('122012000');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('output').first()).toHaveText('sim');
+  await page.getByLabel('Código', { exact: true }).fill('122012001');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('output').first()).toHaveText('não');
+  // alíquota de UF
+  await page.getByLabel('Operação', { exact: true }).selectOption('aliquota');
+  await page.getByLabel('Ente', { exact: true }).selectOption('uf');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('0.1%');
+  // catálogos
+  await page.getByLabel('Listagem', { exact: true }).selectOption('versao');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(resultado.locator('.base-results')).toContainText('V0074');
+  await page.getByLabel('Listagem', { exact: true }).selectOption('dfe');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(resultado.locator('output').first()).toContainText('grupos de DF-e');
+  await page.getByLabel('Listagem', { exact: true }).selectOption('porNbs');
+  await page.getByLabel('NBS', { exact: true }).fill('122012000');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(resultado.locator('output').first()).toContainText('classificações');
+  // erro 404: NBS inexistente
+  await page.getByLabel('NBS', { exact: true }).fill('115122000');
+  await page.getByRole('button', { name: 'Listar' }).click();
+  await expect(page.getByRole('alert')).toContainText('NBS_NAO_ENCONTRADA');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(failures).toEqual([]);
+});

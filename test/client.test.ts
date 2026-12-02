@@ -175,3 +175,43 @@ test('RTC-027 cliente de classificações monta rotas, propaga warning e valida 
   ]) await assert.rejects(acao, /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'SIGLA_DFE_NAO_ENCONTRADA', message: 'Sigla DFe inválida: XX', details: [{ field: 'siglaDfe' }] }, nest_step: 'Corrigir' }, { status: 422 })).consultarValidadeDfe('XX', '000001', '2026-01-01'), (error: unknown) => error instanceof ApiError && error.code === 'SIGLA_DFE_NAO_ENCONTRADA');
 });
+
+test('RTC-029 cliente auxiliar chama GETs tipados, lê aviso e propaga erros', async () => {
+  const chamadas: string[] = [];
+  const client = ClientFactory.createCalculator(async url => {
+    chamadas.push(String(url));
+    if (String(url).includes('fundamentacoes-legais')) return Response.json([{ codigoClassificacaoTributaria: '000001', descricaoClassificacaoTributaria: 'd', codigoSituacaoTributaria: '000', descricaoSituacaoTributaria: 's', conjuntoTributo: 'CBS e IBS', texto: 'Regra Geral', textoCurto: 'LC 214/2025' }]);
+    if (String(url).includes('aliquota-uf')) return new Response(JSON.stringify({ aliquotaReferencia: 0.1, aliquotaPropria: 0.2, formaAplicacao: 'PROPRIA', nest_step: 'ok' }), { headers: { 'content-type': 'application/json', 'x-warning-dados-simulados': '1' } });
+    if (String(url).includes('dfe/grupos')) return Response.json([{ id: '1', titulo: 'MERCADORIAS', tipos: [{ codigo: 'NFE', titulo: 't', modelo: '55', ordem: 1, suportado: true, permiteNcmZero: true }], ordem: 1 }]);
+    if (String(url).includes('ator/grupos')) return Response.json([{ id: 1, descricao: 'g', ordem: 1, atores: [{ id: 22, descricao: 'a', ordem: 1 }] }]);
+    if (String(url).includes('nomenclatura')) return Response.json({ siglaDfe: 'NF-e', cClassTrib: '200038', data: '2026-06-01', nomenclatura: 'EXCECAO_NCM', obrigatorio: true, ncmOpcional: false, nbsOpcional: false, nest_step: 'ok' });
+    if (String(url).includes('transferencias-ibs')) return Response.json([{ valor: 100, inicioVigencia: '2027-01-01' }]);
+    if (String(url).includes('nbs-aplicavel')) return Response.json({ cClassTrib: '200028', nbs: '122012000', dataOcorrenciaFatoGerador: '2026-06-01', valido: true, nest_step: 'ok' });
+    if (String(url).includes('ncm-aplicavel')) return Response.json({ cClassTrib: '200003', ncm: '10064000', dataOcorrenciaFatoGerador: '2026-06-01', valido: false, nest_step: 'ok' });
+    if (String(url).includes('/nbs?')) return Response.json(['200028']);
+    if (String(url).includes('por-atores')) return Response.json([]);
+    if (String(url).includes('versao')) return Response.json({ versaoApp: '0.9.0', descricaoVersaoApp: '0.9.0', versaoDb: 'V0074', descricaoVersaoDb: 'd', dataVersaoDb: '2026-11-26 00:00:00', ambiente: 'online', nest_step: 'ok' });
+    return Response.json({}, { status: 404 });
+  });
+  assert.equal((await client.consultarFundamentacoesLegais('2026-06-01'))[0].texto, 'Regra Geral');
+  const aliquota = await client.consultarAliquota('uf', '33', '2026-06-01');
+  assert.equal(aliquota.item.aliquotaPropria, 0.2);
+  assert.equal(aliquota.dadosSimulados, 1);
+  assert.equal((await client.consultarGruposDfe('2026-06-01'))[0].tipos[0].codigo, 'NFE');
+  assert.equal((await client.consultarGruposAtores('2026-06-01', 'FORNECEDOR'))[0].atores[0].id, 22);
+  assert.equal((await client.consultarNomenclatura('NF-e', '200038', '2026-06-01')).nomenclatura, 'EXCECAO_NCM');
+  assert.equal((await client.consultarHistorico('transferencias-ibs'))[0].valor, 100);
+  assert.equal((await client.validarAplicavel('nbs', '200028', '122012000', '2026-06-01')).valido, true);
+  assert.equal((await client.validarAplicavel('ncm', '200003', '99999999', '2026-06-01')).valido, false);
+  assert.deepEqual(await client.listarClassificacoesPorNbs('122012000', '2026-06-01'), ['200028']);
+  assert.deepEqual(await client.consultarClassificacoesPorAtores('2026-06-01', { fornecedor: '22' }), []);
+  assert.equal((await client.consultarVersao()).versaoDb, 'V0074');
+  assert.ok(chamadas.some(url => url.includes('codigoUf=33')) && chamadas.some(url => url.includes('papel=FORNECEDOR')) && chamadas.some(url => url.includes('nbs=122012000')));
+  for (const acao of [
+    () => ClientFactory.createCalculator(async () => Response.json({})).consultarFundamentacoesLegais('2026-06-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({ aliquotaReferencia: 'x' })).consultarAliquota('uniao', undefined, '2026-06-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({ valido: 'sim' })).validarAplicavel('nbs', '200028', '122012000', '2026-06-01'),
+    () => ClientFactory.createCalculator(async () => Response.json({})).consultarVersao(),
+  ]) await assert.rejects(acao, /inesperada/);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NBS_NAO_ENCONTRADA', message: 'x', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).listarClassificacoesPorNbs('115122000', '2026-06-01'), (error: unknown) => error instanceof ApiError && error.code === 'NBS_NAO_ENCONTRADA');
+});
