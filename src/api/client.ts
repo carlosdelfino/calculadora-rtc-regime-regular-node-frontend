@@ -50,6 +50,8 @@ export type NomenclaturaAberta = { siglaDfe: string; cClassTrib: string; data: s
 export type Transferencia = { valor: number; inicioVigencia: string; fimVigencia?: string };
 export type ValidacaoAplicavel = { cClassTrib: string; nbs?: string; ncm?: string; dataOcorrenciaFatoGerador: string; valido: boolean; nest_step?: string };
 export type VersaoApp = { versaoApp: string; descricaoVersaoApp: string; versaoDb: string; descricaoVersaoDb: string; dataVersaoDb: string; ambiente: string; nest_step?: string };
+export type ErroDescricao = { codigo: string; titulo: string; descricao: string; nest_step?: string };
+export type VersaoStatus = { aplicacaoAtualizada: boolean; dbAtualizada: boolean; dataDbAtualizada: boolean; versaoAplicacaoLocal: string; versaoAplicacaoRemota: string | null; versaoDbLocal: string | null; versaoDbRemota: string | null; dataDbLocal: string | null; dataDbRemota: string | null; nest_step?: string };
 export type PapelAtor = 'FORNECEDOR' | 'ADQUIRENTE';
 export type ConjuntoTributos = 'cbs-ibs' | 'is';
 export type ClassificacaoResumo = { codigo: string; descricao: string };
@@ -392,6 +394,34 @@ export class CalculatorClient {
     const payload = await this.get(`${BASE_DADOS_ABERTOS}/versao`);
     if (!payload || typeof payload !== 'object' || typeof (payload as VersaoApp).versaoDb !== 'string') throw new Error('Resposta inesperada da API.');
     return payload as VersaoApp;
+  }
+
+  /** Descrição catalogada de um código de erro REG/CAL/VAL; desconhecido dispara ApiError 404. */
+  async consultarErro(codigo: string): Promise<ErroDescricao> {
+    const payload = await this.get(`/calculadora/observabilidade/erros?${query({ codigo })}`);
+    if (!payload || typeof payload !== 'object' || typeof (payload as ErroDescricao).codigo !== 'string' || typeof (payload as ErroDescricao).titulo !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as ErroDescricao;
+  }
+
+  /** Resolve a URL de download da plataforma; null quando ela existe sem URL configurada (204 do Java). */
+  async resolverUrlDownload(platform: string): Promise<{ platform: string; downloadUrl: string | null }> {
+    const transport = this.transport;
+    const response = await transport(`/calculadora/download/url?${query({ platform })}`, { signal: AbortSignal.timeout(15000) });
+    if (response.status === 204) return { platform, downloadUrl: null };
+    const payload = await response.json();
+    if (!response.ok) {
+      const erro = (payload as { error?: { message?: string; code?: string; details?: { field?: string }[] }; nest_step?: string })?.error;
+      throw new ApiError(erro?.message || 'Falha na API.', erro?.code || 'HTTP_ERROR', erro?.details || [], (payload as { nest_step?: string })?.nest_step || 'Tente novamente.');
+    }
+    if (!payload || typeof payload !== 'object' || typeof (payload as { downloadUrl?: unknown }).downloadUrl !== 'string') throw new Error('Resposta inesperada da API.');
+    return { platform, downloadUrl: (payload as { downloadUrl: string }).downloadUrl };
+  }
+
+  /** Comparativo de versões local × online do modo offline (VersaoOfflineOutput). */
+  async consultarStatusVersao(): Promise<VersaoStatus> {
+    const payload = await this.get('/versao/status');
+    if (!payload || typeof payload !== 'object' || typeof (payload as VersaoStatus).aplicacaoAtualizada !== 'boolean') throw new Error('Resposta inesperada da API.');
+    return payload as VersaoStatus;
   }
 
   private async nfsePost(recurso: string, input: NfseBaseInput | NfseValidacaoInput): Promise<Record<string, unknown>> {

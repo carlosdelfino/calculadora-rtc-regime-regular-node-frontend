@@ -234,3 +234,29 @@ test('RTC-029 auxiliares: nomenclatura, validador NBS, alíquota e catálogos', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(failures).toEqual([]);
 });
+
+test('RTC-031 operacional: catálogo de erros, download e status de versão', async ({ page }) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Operacional', exact: true }).click();
+  const resultado = page.locator('aside');
+  // catálogo de erros: REG-005 restaurado por padrão
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('REG-005');
+  await expect(resultado.locator('.base-results')).toContainText('Classificação tributária não encontrada');
+  // código inexistente → 404
+  await page.getByLabel('Código', { exact: true }).fill('REG-017');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('NOT_FOUND');
+  // download: sem plataformas configuradas → 404
+  await page.getByLabel('Operação', { exact: true }).selectOption('download');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('NOT_FOUND');
+  // status de versão: comparativo local × online (remota pode estar indisponível)
+  await page.getByLabel('Operação', { exact: true }).selectOption('versao');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('Aplicação');
+  await expect(resultado.locator('.base-results')).toContainText(/atualizada|desatualizada|indisponível/);
+  expect(failures).toEqual([]);
+});

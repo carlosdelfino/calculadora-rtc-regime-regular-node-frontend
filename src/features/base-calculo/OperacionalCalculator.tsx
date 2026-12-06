@@ -1,0 +1,107 @@
+/**
+ * Apresenta os serviços operacionais portados do Java: consulta ao catálogo
+ * de erros REG/CAL/VAL, resolução de URL de download por plataforma e o
+ * comparativo de versões local × online do modo offline.
+ * Delega toda consulta ao backend; o navegador não replica regras.
+ * Author: Carlos Delfino
+ * Email: consultoria@carlosdelfino.eti.br
+ * WhatsApp: +55 (85) 98520-5490
+ */
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { ApiError, ClientFactory } from '../../api/client.ts';
+import type { ErroDescricao, VersaoStatus } from '../../api/client.ts';
+
+const client = ClientFactory.createCalculator();
+
+type Consulta = 'erro' | 'download' | 'versao';
+type Saida =
+  | { tipo: 'erro'; valor: ErroDescricao }
+  | { tipo: 'download'; valor: { platform: string; downloadUrl: string | null } }
+  | { tipo: 'versao'; valor: VersaoStatus };
+
+/** Exemplos restauráveis, cobrindo sucesso e caminhos de erro do contrato. */
+const cenarios: Record<string, Record<string, string>> = {
+  'Erro REG-005 (classificação)': { consulta: 'erro', codigoErro: 'REG-005' },
+  'Erro de validação VAL-001': { consulta: 'erro', codigoErro: 'VAL-001' },
+  'Código inexistente (404)': { consulta: 'erro', codigoErro: 'REG-017' },
+  'Download Windows': { consulta: 'download', plataforma: 'windows' },
+  'Status de versão': { consulta: 'versao' },
+};
+
+/**
+ * Renderiza os exemplos dos endpoints operacionais com cenários restauráveis.
+ * @param props Callback para impedir troca de exemplo durante uma chamada.
+ * @returns Formulário e painel de resultados.
+ */
+export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
+  const [consulta, setConsulta] = useState<Consulta>('erro');
+  const [defaults, setDefaults] = useState<Record<string, string>>(cenarios['Erro REG-005 (classificação)']);
+  const [saida, setSaida] = useState<Saida | null>(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function consultar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const v = Object.fromEntries(new FormData(event.currentTarget));
+    setPending(true); onBusyChange(true); setSaida(null); setError('');
+    try {
+      if (consulta === 'erro') setSaida({ tipo: 'erro', valor: await client.consultarErro(String(v.codigoErro)) });
+      else if (consulta === 'download') setSaida({ tipo: 'download', valor: await client.resolverUrlDownload(String(v.plataforma)) });
+      else setSaida({ tipo: 'versao', valor: await client.consultarStatusVersao() });
+    } catch (failure) {
+      setError(failure instanceof ApiError ? `${failure.code}: ${failure.message} ${failure.nextStep}` : 'Não foi possível acessar a API. Verifique a conexão e tente novamente.');
+    } finally { setPending(false); onBusyChange(false); }
+  }
+
+  return <section className="workspace">
+    <div>
+      <h2>Serviços operacionais</h2>
+      <p>Catálogo de erros REG/CAL/VAL, URL de download por plataforma e comparativo de versões local × online (modo offline do Java).</p>
+      <form key={JSON.stringify(defaults)} onSubmit={consultar}>
+        <fieldset disabled={pending}>
+          <div className="fields">
+            <label>Operação<select aria-label="Operação" name="consulta" value={consulta} onChange={event => setConsulta(event.target.value as Consulta)}>
+              <option value="erro">Descrição de código de erro</option>
+              <option value="download">URL de download</option>
+              <option value="versao">Status de versão offline</option>
+            </select></label>
+            {consulta === 'erro' && <label>Código<input name="codigoErro" pattern="(REG|CAL|VAL)-[0-9]{3}" defaultValue={defaults.codigoErro ?? 'REG-005'} required /></label>}
+            {consulta === 'download' && <label>Plataforma<input name="plataforma" defaultValue={defaults.plataforma ?? 'windows'} required /></label>}
+          </div>
+          <button type="submit" disabled={pending}>{pending ? 'Consultando…' : 'Consultar'}</button>
+        </fieldset>
+      </form>
+      <details>
+        <summary>Cenários restauráveis</summary>
+        <ul className="result-list">{Object.entries(cenarios).map(([nome, valores]) => <li key={nome}>
+          <button type="button" disabled={pending} onClick={() => { setConsulta((valores.consulta ?? 'erro') as Consulta); setDefaults(valores); }}>{nome}</button>
+        </li>)}</ul>
+      </details>
+    </div>
+    <aside aria-live="polite" aria-busy={pending}>
+      <span className="eyebrow">OPERACIONAL</span><h2>Resultado</h2>
+      {error && <p role="alert" className="error">{error}</p>}
+      {saida?.tipo === 'erro' && <dl className="base-results">
+        <div><dt>Código</dt><dd><output>{saida.valor.codigo}</output></dd></div>
+        <div><dt>Título</dt><dd><output>{saida.valor.titulo}</output></dd></div>
+        <div><dt>Descrição</dt><dd><output>{saida.valor.descricao}</output></dd></div>
+      </dl>}
+      {saida?.tipo === 'download' && <dl className="base-results">
+        <div><dt>Plataforma</dt><dd><output>{saida.valor.platform}</output></dd></div>
+        <div><dt>URL</dt><dd><output>{saida.valor.downloadUrl ?? 'sem URL configurada (HTTP 204)'}</output></dd></div>
+      </dl>}
+      {saida?.tipo === 'versao' && <dl className="base-results">
+        <div><dt>Aplicação</dt><dd><output>{saida.valor.versaoAplicacaoLocal} × {saida.valor.versaoAplicacaoRemota ?? 'indisponível'}</output></dd></div>
+        <div><dt>Base</dt><dd><output>{saida.valor.versaoDbLocal ?? '—'} × {saida.valor.versaoDbRemota ?? 'indisponível'}</output></dd></div>
+        <div><dt>Data da base</dt><dd><output>{saida.valor.dataDbLocal ?? '—'} × {saida.valor.dataDbRemota ?? 'indisponível'}</output></dd></div>
+        <div><dt>Aplicação atualizada</dt><dd><output>{saida.valor.aplicacaoAtualizada ? 'sim' : 'não'}</output></dd></div>
+        <div><dt>Base atualizada</dt><dd><output>{saida.valor.dbAtualizada ? 'sim' : 'não'}</output></dd></div>
+      </dl>}
+      {saida && <details><summary>Ver contrato JSON</summary><pre>{JSON.stringify(saida.valor, null, 2)}</pre></details>}
+      {!saida && !error && <p>Execute uma consulta ou restaure um cenário para ver o resultado.</p>}
+      <hr /><h3>Política desta operação</h3><p>O catálogo de erros resolve códigos REG/CAL e VAL do Java; desconhecidos retornam 404. A URL de download vem da configuração de plataformas (RTC_DOWNLOAD_PLATFORMS); plataforma sem URL devolve 204. O status de versão compara o backend local com a instalação online configurada, absorvendo indisponibilidade em campos nulos.</p>
+      <a href="/swagger">Swagger</a> · <a href="/redoc">ReDoc</a> · <a href="/openapi.json">OpenAPI</a>
+    </aside>
+  </section>;
+}

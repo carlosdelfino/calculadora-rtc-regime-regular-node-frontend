@@ -1,6 +1,6 @@
 {
   "name": "calculadora-rtc-regime-regular-node-frontend",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Exemplos React e TypeScript da Calculadora RTC, gerados com Vite e servidos pelo backend.",
   "private": true,
   "type": "module",

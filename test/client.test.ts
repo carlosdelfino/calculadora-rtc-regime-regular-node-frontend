@@ -215,3 +215,28 @@ test('RTC-029 cliente auxiliar chama GETs tipados, lê aviso e propaga erros', a
   ]) await assert.rejects(acao, /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NBS_NAO_ENCONTRADA', message: 'x', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).listarClassificacoesPorNbs('115122000', '2026-06-01'), (error: unknown) => error instanceof ApiError && error.code === 'NBS_NAO_ENCONTRADA');
 });
+
+test('RTC-031 cliente operacional: erros, download e status de versão', async () => {
+  const chamadas: string[] = [];
+  const client = ClientFactory.createCalculator(async url => {
+    chamadas.push(String(url));
+    if (String(url).includes('observabilidade/erros')) return Response.json({ codigo: 'REG-005', titulo: 'Classificação tributária não encontrada', descricao: 'd', nest_step: 'ok' });
+    if (String(url).includes('platform=linux')) return new Response(null, { status: 204 });
+    if (String(url).includes('download/url')) return Response.json({ downloadUrl: 'https://exemplo.com/rtc.zip', nest_step: 'ok' });
+    if (String(url).includes('versao/status')) return Response.json({ aplicacaoAtualizada: false, dbAtualizada: true, dataDbAtualizada: true, versaoAplicacaoLocal: '0.9.0', versaoAplicacaoRemota: '0.9.1', versaoDbLocal: 'V0074', versaoDbRemota: 'V0074', dataDbLocal: '2026-11-26', dataDbRemota: '2026-11-26', nest_step: 'ok' });
+    return Response.json({}, { status: 404 });
+  });
+  assert.equal((await client.consultarErro('REG-005')).titulo, 'Classificação tributária não encontrada');
+  assert.equal((await client.resolverUrlDownload('windows')).downloadUrl, 'https://exemplo.com/rtc.zip');
+  assert.equal((await client.resolverUrlDownload('linux')).downloadUrl, null);
+  const status = await client.consultarStatusVersao();
+  assert.equal(status.aplicacaoAtualizada, false);
+  assert.equal(status.versaoAplicacaoRemota, '0.9.1');
+  assert.ok(chamadas.some(url => url.includes('codigo=REG-005')) && chamadas.some(url => url.includes('platform=windows')) && chamadas.some(url => url.includes('/versao/status')));
+  for (const acao of [
+    () => ClientFactory.createCalculator(async () => Response.json({ codigo: 1 })).consultarErro('REG-005'),
+    () => ClientFactory.createCalculator(async () => Response.json({ downloadUrl: 42 })).resolverUrlDownload('windows'),
+    () => ClientFactory.createCalculator(async () => Response.json({ aplicacaoAtualizada: 'sim' })).consultarStatusVersao(),
+  ]) await assert.rejects(acao, /inesperada/);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NOT_FOUND', message: 'plataforma', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).resolverUrlDownload('msdos'), (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND');
+});

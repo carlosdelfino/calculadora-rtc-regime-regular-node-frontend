@@ -158,6 +158,19 @@ O painel mostra o resultado estruturado (nomenclatura, obrigatoriedade,
 alíquotas, cronogramas e metadados de versão) com o contrato JSON expandível
 e o erro seguro da API. Nenhuma regra de vigência é replicada no navegador.
 
+## Nono pacote — operacional
+
+A aba **Operacional** consome os serviços de apoio da API:
+
+- **Catálogo de erros**: busca de `codigo` (`GET observabilidade/erros`),
+  com cenários para código conhecido (`REG-002`) e desconhecido (erro 404
+  com `code`/`nest_step` visíveis ao usuário).
+- **Download por plataforma**: `GET download/url` demonstrando plataforma
+  configurada (`{ "downloadUrl" }`), conhecida sem URL (204, exibido como
+  indisponível) e desconhecida (404).
+- **Status de versão**: `GET /versao/status` com os campos locais/remotos e
+  os três indicadores de comparação (aplicação, versão e data da base).
+
 ## Organização e extensão
 
 - `src/api/client.ts`: contrato tipado, timeout e erros seguros, com Factory e
@@ -206,6 +219,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-06 | 0.10.0 | Aba Operacional: catálogo de erros, download por plataforma e status de versão; RTC-031 validado |
 | 2026-12-02 | 0.9.0 | Aba Auxiliares: nomenclatura, validadores NBS/NCM, alíquota por ente, grupos DF-e/atores, fundamentações, cronogramas e versão da base; RTC-029 validado |
 | 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |
 | 2026-12-01 | 0.8.0 | Aba Classificações (detalhe, validade por DF-e, árvore CST) e registro declarativo de abas; RTC-027 validado |
