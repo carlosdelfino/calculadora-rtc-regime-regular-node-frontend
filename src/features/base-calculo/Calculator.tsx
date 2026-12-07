@@ -18,6 +18,7 @@ import { DadosAbertosCalculator } from './DadosAbertosCalculator.tsx';
 import { ClassificacoesCalculator } from './ClassificacoesCalculator.tsx';
 import { AuxiliaresCalculator } from './AuxiliaresCalculator.tsx';
 import { OperacionalCalculator } from './OperacionalCalculator.tsx';
+import { RegimeGeralCalculator } from './RegimeGeralCalculator.tsx';
 
 const client = ClientFactory.createCalculator();
 
@@ -34,6 +35,7 @@ const featureTabs: { label: string; Component: (props: { onBusyChange: (busy: bo
   { label: 'Classificações', Component: ClassificacoesCalculator },
   { label: 'Auxiliares', Component: AuxiliaresCalculator },
   { label: 'Operacional', Component: OperacionalCalculator },
+  { label: 'Regime geral', Component: RegimeGeralCalculator },
 ];
 
 /**

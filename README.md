@@ -219,6 +219,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-07 | 0.11.0 | Aba Regime geral: apuração ROC com cenários restauráveis (integral, nominais, IS, erros) e cliente tipado; RTC-034 validado |
 | 2026-12-06 | 0.10.0 | Aba Operacional: catálogo de erros, download por plataforma e status de versão; RTC-031 validado |
 | 2026-12-02 | 0.9.0 | Aba Auxiliares: nomenclatura, validadores NBS/NCM, alíquota por ente, grupos DF-e/atores, fundamentações, cronogramas e versão da base; RTC-029 validado |
 | 2026-11-29 | 0.6.0 | Aba Apoio NFS-e: base simples, validador de combinação e consultas de catálogo; RTC-022 validado |

@@ -52,6 +52,47 @@ export type ValidacaoAplicavel = { cClassTrib: string; nbs?: string; ncm?: strin
 export type VersaoApp = { versaoApp: string; descricaoVersaoApp: string; versaoDb: string; descricaoVersaoDb: string; dataVersaoDb: string; ambiente: string; nest_step?: string };
 export type ErroDescricao = { codigo: string; titulo: string; descricao: string; nest_step?: string };
 export type VersaoStatus = { aplicacaoAtualizada: boolean; dbAtualizada: boolean; dataDbAtualizada: boolean; versaoAplicacaoLocal: string; versaoAplicacaoRemota: string | null; versaoDbLocal: string | null; versaoDbRemota: string | null; dataDbLocal: string | null; dataDbRemota: string | null; nest_step?: string };
+export type RegimeGeralItem = {
+  numero: number; ncm?: string; nbs?: string; cst: string; cClassTrib: string;
+  baseCalculo?: string; quantidade?: string; unidade?: string;
+  impostoSeletivo?: { cst: string; cClassTrib: string; baseCalculo: string; quantidade?: string; unidade?: string; impostoInformado?: string };
+  tributacaoRegular?: { cst: string; cClassTrib: string };
+  aliquotasNominais?: { cbs?: number; ibsEstadual?: number; ibsMunicipal?: number; impostoSeletivo?: { adValorem?: number; adRem?: number } };
+  gComponentesBC?: Record<string, string | undefined>;
+};
+export type RegimeGeralInput = {
+  municipio: number; uf?: string; tpDoc?: number;
+  dhFatoGerador?: string; dataHoraEmissao?: string;
+  gCompraGov?: { tpEnteGov: number; tpOperGov?: number };
+  itens: RegimeGeralItem[];
+};
+export type GrupoTributo = { [k: string]: unknown; pDif?: number | null; vDif?: number | null; pRedAliq?: number | null; pAliqEfet?: number | null };
+export type IbsCbsGrupo = {
+  vBC: number | null;
+  gCBS: { pCBS: number; gDif: unknown; gDevTrib: unknown; gRed: unknown; vCBS: number } | null;
+  gIBSUF: { pIBSUF: number; gDif: unknown; gDevTrib: unknown; gRed: unknown; vIBSUF: number } | null;
+  gIBSMun: { pIBSMun: number; gDif: unknown; gDevTrib: unknown; gRed: unknown; vIBSMun: number } | null;
+  vIBS: number; gTribRegular: unknown; gTribCompraGov: unknown;
+};
+export type ImpostoSeletivoTrib = {
+  CSTIS: string; cClassTribIS: string; vBCIS: number | null; pIS: number | null;
+  pISEspec: number | null; adRemIS: number | null; uTrib: string | null; qTrib: number | null;
+  vIS: number; memoriaCalculo: string | null;
+};
+export type MemoriaCalculo = { cbs: string | null; ibsUF: string | null; ibsMun: string | null } | null;
+export type TribCalcItem = {
+  IS: ImpostoSeletivoTrib | null;
+  IBSCBS: {
+    CST: string; cClassTrib: string; gIBSCBS: IbsCbsGrupo | null; gIBSCBSMono: unknown;
+    memoriaCalculo: MemoriaCalculo; [k: string]: unknown;
+  } | null;
+};
+export type RegimeGeralResult = {
+  oper: { gCompraGov: { tpEnteGov: number; pRedutor: number; tpOperGov: number | null } } | null;
+  objetos: { nObj: number; tribCalc: TribCalcItem; calculoSimulado: boolean }[];
+  total: { tribCalc: { ISTot: { vIS: number } | null; IBSCBSTot: { vBCIBSCBS: number; gIBS: unknown; gCBS: unknown; gMono: unknown } | null } };
+  nest_step: string;
+};
 export type PapelAtor = 'FORNECEDOR' | 'ADQUIRENTE';
 export type ConjuntoTributos = 'cbs-ibs' | 'is';
 export type ClassificacaoResumo = { codigo: string; descricao: string };
@@ -396,6 +437,18 @@ export class CalculatorClient {
     return payload as VersaoApp;
   }
 
+  /**
+   * Apura CBS, IBS e Imposto Seletivo de uma operação no leiaute ROC.
+   * @param {RegimeGeralInput} input Operação com itens, documento e local.
+   * @returns {Promise<RegimeGeralResult>} Objetos, totais e memória de cálculo.
+   * @throws {ApiError} Rejeições 4xx/5xx do pipeline de validação Java.
+   */
+  async calcularRegimeGeral(input: RegimeGeralInput): Promise<RegimeGeralResult> {
+    const payload = await this.postPath('/calculadora/regime-geral', input);
+    if (!Array.isArray(payload.objetos) || !payload.objetos.every(o => typeof o === 'object' && o !== null && 'tribCalc' in o)) throw new Error('Resposta inesperada da API.');
+    return payload as unknown as RegimeGeralResult;
+  }
+
   /** Descrição catalogada de um código de erro REG/CAL/VAL; desconhecido dispara ApiError 404. */
   async consultarErro(codigo: string): Promise<ErroDescricao> {
     const payload = await this.get(`/calculadora/observabilidade/erros?${query({ codigo })}`);
@@ -451,8 +504,12 @@ export class CalculatorClient {
   }
 
   private async post(kind: string, input: CalculationInput | UnifiedCalculationInput | NfseCalculationInput): Promise<Record<string, unknown>> {
+    return this.postPath(`/calculadora/base-calculo/${kind}`, input);
+  }
+
+  private async postPath(path: string, input: unknown): Promise<Record<string, unknown>> {
     const transport = this.transport;
-    const response = await transport(`/calculadora/base-calculo/${kind}`, {
+    const response = await transport(path, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
     });
     const payload = await response.json();

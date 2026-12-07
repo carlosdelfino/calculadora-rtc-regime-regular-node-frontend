@@ -260,3 +260,31 @@ test('RTC-031 operacional: catálogo de erros, download e status de versão', as
   await expect(resultado.locator('.base-results')).toContainText(/atualizada|desatualizada|indisponível/);
   expect(failures).toEqual([]);
 });
+
+test('RTC-034 regime-geral: apuração integral, nominais e erros de validação', async ({ page }) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Regime geral', exact: true }).click();
+  const resultado = page.locator('aside');
+  // cenário padrão: tributação integral 2026 → CBS 0,9% + IBS UF 0,1%
+  await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('Base de cálculo');
+  await expect(resultado.locator('.base-results')).toContainText('0.9');
+  await expect(resultado.locator('.base-results')).toContainText('0.1');
+  await expect(resultado.getByText('LC 214/2025').first()).toBeVisible();
+  // alíquotas nominais 2027 marcam o item como simulado
+  await page.getByText('Cenários restauráveis').click();
+  await page.getByRole('button', { name: 'Alíquotas nominais 2027 (simulado)' }).click();
+  await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('Simulado');
+  // erro de negócio: NCM e NBS simultâneos → 422
+  await page.getByRole('button', { name: 'Erro: NCM e NBS simultâneos' }).click();
+  await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('BUSINESS_VALIDATION');
+  // classificação inexistente → 404
+  await page.getByRole('button', { name: 'Erro: classificação inexistente' }).click();
+  await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('NOT_FOUND');
+  expect(failures).toEqual([]);
+});

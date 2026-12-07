@@ -240,3 +240,32 @@ test('RTC-031 cliente operacional: erros, download e status de versão', async (
   ]) await assert.rejects(acao, /inesperada/);
   await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'NOT_FOUND', message: 'plataforma', details: [] }, nest_step: 'Corrigir' }, { status: 404 })).resolverUrlDownload('msdos'), (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND');
 });
+
+test('RTC-034 cliente regime-geral: apuração ROC e validação de resposta', async () => {
+  const chamadas: { url: string; body: unknown }[] = [];
+  const roc = {
+    oper: null,
+    objetos: [{
+      nObj: 1, calculoSimulado: false,
+      tribCalc: { IS: null, IBSCBS: { CST: '000', cClassTrib: '000001', gIBSCBS: { vBC: 100, gCBS: { pCBS: 0.9, gDif: null, gDevTrib: null, gRed: null, vCBS: 0.9 }, gIBSUF: { pIBSUF: 0.1, gDif: null, gDevTrib: null, gRed: null, vIBSUF: 0.1 }, gIBSMun: { pIBSMun: 0, gDif: null, gDevTrib: null, gRed: null, vIBSMun: 0 }, vIBS: 0.1, gTribRegular: null, gTribCompraGov: null }, gIBSCBSMono: null, memoriaCalculo: { cbs: 'texto', ibsUF: 'texto', ibsMun: 'texto' } } },
+    }],
+    total: { tribCalc: { ISTot: null, IBSCBSTot: { vBCIBSCBS: 100, gIBS: {}, gCBS: {}, gMono: {} } } },
+    nest_step: 'ok',
+  };
+  const client = ClientFactory.createCalculator(async (url, init) => {
+    chamadas.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+    return Response.json(roc);
+  });
+  const resultado = await client.calcularRegimeGeral({ municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2026-01-15T10:00:00', itens: [{ numero: 1, ncm: '04011010', cst: '000', cClassTrib: '000001', baseCalculo: '100.00' }] });
+  assert.equal(resultado.objetos[0].tribCalc.IBSCBS?.gIBSCBS?.gCBS?.vCBS, 0.9);
+  assert.equal(chamadas[0].url, '/calculadora/regime-geral');
+  assert.equal((chamadas[0].body as { itens: { ncm: string }[] }).itens[0].ncm, '04011010');
+  await assert.rejects(
+    () => ClientFactory.createCalculator(async () => Response.json({ objetos: 'x' })).calcularRegimeGeral({ municipio: 1, itens: [] }),
+    /inesperada/,
+  );
+  await assert.rejects(
+    () => ClientFactory.createCalculator(async () => Response.json({ error: { code: 'BUSINESS_VALIDATION', message: 'NCM e NBS', details: [] }, nest_step: 'Corrigir' }, { status: 422 })).calcularRegimeGeral({ municipio: 1, itens: [] }),
+    (error: unknown) => error instanceof ApiError && error.code === 'BUSINESS_VALIDATION',
+  );
+});
