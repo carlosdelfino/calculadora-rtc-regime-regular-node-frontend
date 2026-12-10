@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, ClientFactory } from '../../api/client.ts';
-import type { RegimeGeralInput, RegimeGeralResult } from '../../api/client.ts';
+import type { RegimeGeralInput, RegimeGeralResult, ObservabilidadeResult } from '../../api/client.ts';
 
 const client = ClientFactory.createCalculator();
 
@@ -50,7 +50,18 @@ const cenarios: Record<string, RegimeGeralInput> = {
 export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) {
   const [entrada, setEntrada] = useState<RegimeGeralInput>(cenarios['Tributação integral 2026 (NF-e, NCM)']);
   const [saida, setSaida] = useState<RegimeGeralResult | null>(null);
+  const [lote, setLote] = useState<ObservabilidadeResult | null>(null);
   const [error, setError] = useState('');
+
+  async function demonstrarLote() {
+    setPending(true); onBusyChange(true); setError(''); setLote(null);
+    const exemplo = cenarios['Tributação integral 2026 (NF-e, NCM)'];
+    try {
+      setLote(await client.calcularObservabilidade({ ...exemplo, itens: [exemplo.itens[0], { ...exemplo.itens[0], numero: 2, cClassTrib: '999999' }] }));
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Não foi possível acessar a API.');
+    } finally { setPending(false); onBusyChange(false); }
+  }
   const [pending, setPending] = useState(false);
 
   async function apurar(event: FormEvent<HTMLFormElement>) {
@@ -114,6 +125,10 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
           <button type="submit" disabled={pending}>{pending ? 'Apurando…' : 'Apurar tributos'}</button>
         </fieldset>
       </form>
+      <h3>Observabilidade por item</h3>
+      <p>Exemplo de lote misto: um item calculado e uma classificação inválida. O total considera apenas o item válido; erros globais continuam interrompendo a operação.</p>
+      <button type="button" disabled={pending} onClick={demonstrarLote}>Executar lote misto</button>
+      {lote && <section aria-label="Resultado do lote"><ul>{lote.objetos.map((item, index) => <li key={index}>Item {item.nObj}: {item.estadoItem}{item.erros?.map(erro => <p key={erro.pointer}>{erro.code}: {erro.detail} ({erro.pointer})</p>)}</li>)}</ul><pre>{JSON.stringify(lote, null, 2)}</pre></section>}
       <details>
         <summary>Cenários restauráveis</summary>
         <ul className="result-list">{Object.entries(cenarios).map(([nome, valor]) => <li key={nome}>

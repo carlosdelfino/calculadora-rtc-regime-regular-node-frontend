@@ -87,6 +87,13 @@ export type TribCalcItem = {
     memoriaCalculo: MemoriaCalculo; [k: string]: unknown;
   } | null;
 };
+export type ObservabilidadeResult = {
+  oper: RegimeGeralResult['oper'];
+  objetos: { nObj: number; estadoItem: 'CALCULADO' | 'CALCULO_SIMULADO' | 'INCONSISTENCIA_ENTRADA' | 'FALHA_TECNICA'; tribCalc?: TribCalcItem; erros?: { code: string; title: string; detail: string; pointer: string }[] }[];
+  total: RegimeGeralResult['total'] | null;
+  nest_step: string;
+};
+
 export type RegimeGeralResult = {
   oper: { gCompraGov: { tpEnteGov: number; pRedutor: number; tpOperGov: number | null } } | null;
   objetos: { nObj: number; tribCalc: TribCalcItem; calculoSimulado: boolean }[];
@@ -435,6 +442,12 @@ export class CalculatorClient {
     const payload = await this.get(`${BASE_DADOS_ABERTOS}/versao`);
     if (!payload || typeof payload !== 'object' || typeof (payload as VersaoApp).versaoDb !== 'string') throw new Error('Resposta inesperada da API.');
     return payload as VersaoApp;
+  }
+
+  async calcularObservabilidade(input: RegimeGeralInput): Promise<ObservabilidadeResult> {
+    const payload = await this.postPath('/calculadora/observabilidade/regime-geral', input);
+    if (!Array.isArray(payload.objetos) || !payload.objetos.every(o => typeof o === 'object' && o !== null && 'estadoItem' in o)) throw new Error('Resposta inesperada da API.');
+    return payload as unknown as ObservabilidadeResult;
   }
 
   /**

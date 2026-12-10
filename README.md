@@ -14,6 +14,12 @@ Regime Regular**. Este repositório é um **submódulo** do monorepo
 e consome a API do repositório
 [calculadora-rtc-regime-regular-node-backend](https://github.com/carlosdelfino/calculadora-rtc-regime-regular-node-backend).
 
+## Exemplo de observabilidade — pacote 11
+
+Na aba **Regime geral**, **Executar lote misto** envia dois itens ao novo endpoint de observabilidade: um válido e outro com classificação inexistente. O painel mostra os estados individuais, ponteiros de erro e JSON com total parcial. O cliente tipado `calcularObservabilidade` mantém o transporte pela Factory e usa a mesma origem, sem persistência de dados fiscais.
+
+Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: sem acumulação de todas as violações por item e sem equivalência integral dos códigos Java.
+
 ## Requisitos
 
 - Node.js 22 (ver `.nvmrc` — com nvm: `nvm use`)

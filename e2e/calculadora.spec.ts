@@ -7,6 +7,16 @@
  */
 import { test, expect } from '@playwright/test';
 
+test('RTC-036 observabilidade mostra sucesso e erro no mesmo lote', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Regime geral', exact: true }).click();
+  await page.getByRole('button', { name: 'Executar lote misto' }).click();
+  const result = page.getByRole('region', { name: 'Resultado do lote' });
+  await expect(result).toContainText('Item 1: CALCULADO');
+  await expect(result).toContainText('Item 2: INCONSISTENCIA_ENTRADA');
+  await expect(result).toContainText('#/itens/1');
+});
+
 test('RTC-006 RTC-007 build servido pelo backend calcula CBS/IBS e IS', async ({ page }) => {
   const failures: string[] = [];
   page.on('pageerror', error => failures.push(error.message));

@@ -9,6 +9,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, ClientFactory } from '../src/api/client.ts';
 
+test('RTC-036 cliente observabilidade preserva estados e rejeita contrato inválido', async () => {
+  const input = { municipio: 2611606, itens: [] };
+  const client = ClientFactory.createCalculator(async url => {
+    assert.equal(url, '/calculadora/observabilidade/regime-geral');
+    return Response.json({ objetos: [{ nObj: 1, estadoItem: 'INCONSISTENCIA_ENTRADA', erros: [] }], total: null, nest_step: 'Revisar' });
+  });
+  assert.equal((await client.calcularObservabilidade(input)).total, null);
+  const invalid = ClientFactory.createCalculator(async () => Response.json({ objetos: [{}] }));
+  await assert.rejects(() => invalid.calcularObservabilidade(input), /Resposta inesperada/);
+  const failure = ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_FIELD', message: 'Inválido', details: [] }, nest_step: 'Corrigir' }, { status: 400 }));
+  await assert.rejects(() => failure.calcularObservabilidade(input), ApiError);
+});
+
 test('RTC-006 cliente envia valores exatos e usa mesma origem', async () => {
   const client = ClientFactory.createCalculator(async (url, options) => {
     assert.equal(url, '/calculadora/base-calculo/cbs-ibs-mercadorias');
