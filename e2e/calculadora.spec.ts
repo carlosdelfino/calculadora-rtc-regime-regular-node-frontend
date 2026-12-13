@@ -14,7 +14,10 @@ test('RTC-036 observabilidade mostra sucesso e erro no mesmo lote', async ({ pag
   const result = page.getByRole('region', { name: 'Resultado do lote' });
   await expect(result).toContainText('Item 1: CALCULADO');
   await expect(result).toContainText('Item 2: INCONSISTENCIA_ENTRADA');
+  await expect(result).toContainText('Item 3: INCONSISTENCIA_ENTRADA');
   await expect(result).toContainText('#/itens/1');
+  await expect(result).toContainText('VAL-009');
+  await expect(result).toContainText('#/itens/2/cClassTrib');
 });
 
 test('RTC-006 RTC-007 build servido pelo backend calcula CBS/IBS e IS', async ({ page }) => {

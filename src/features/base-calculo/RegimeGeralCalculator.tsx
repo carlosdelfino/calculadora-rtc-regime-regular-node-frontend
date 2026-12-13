@@ -57,7 +57,11 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
     setPending(true); onBusyChange(true); setError(''); setLote(null);
     const exemplo = cenarios['Tributação integral 2026 (NF-e, NCM)'];
     try {
-      setLote(await client.calcularObservabilidade({ ...exemplo, itens: [exemplo.itens[0], { ...exemplo.itens[0], numero: 2, cClassTrib: '999999' }] }));
+      setLote(await client.calcularObservabilidade({ ...exemplo, id: 'demo-obs-1', versao: '0.0.1', itens: [
+        exemplo.itens[0],
+        { ...exemplo.itens[0], numero: 2, cClassTrib: '999999' },
+        { ...exemplo.itens[0], numero: 3, cst: '12', cClassTrib: 'abc', baseCalculo: '-5' },
+      ] }));
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'Não foi possível acessar a API.');
     } finally { setPending(false); onBusyChange(false); }
@@ -126,7 +130,7 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
         </fieldset>
       </form>
       <h3>Observabilidade por item</h3>
-      <p>Exemplo de lote misto: um item calculado e uma classificação inválida. O total considera apenas o item válido; erros globais continuam interrompendo a operação.</p>
+      <p>Exemplo de lote misto: um item calculado, uma classificação inexistente e um item com várias violações estruturais acumuladas (códigos VAL). O total considera apenas o item válido; erros globais continuam interrompendo a operação.</p>
       <button type="button" disabled={pending} onClick={demonstrarLote}>Executar lote misto</button>
       {lote && <section aria-label="Resultado do lote"><ul>{lote.objetos.map((item, index) => <li key={index}>Item {item.nObj}: {item.estadoItem}{item.erros?.map(erro => <p key={erro.pointer}>{erro.code}: {erro.detail} ({erro.pointer})</p>)}</li>)}</ul><pre>{JSON.stringify(lote, null, 2)}</pre></section>}
       <details>

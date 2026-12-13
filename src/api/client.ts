@@ -61,6 +61,8 @@ export type RegimeGeralItem = {
   gComponentesBC?: Record<string, string | undefined>;
 };
 export type RegimeGeralInput = {
+  /** Obrigatórios apenas no endpoint de observabilidade (Bean Validation global do Java). */
+  id?: string; versao?: string;
   municipio: number; uf?: string; tpDoc?: number;
   dhFatoGerador?: string; dataHoraEmissao?: string;
   gCompraGov?: { tpEnteGov: number; tpOperGov?: number };
