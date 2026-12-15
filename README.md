@@ -16,9 +16,9 @@ e consome a API do repositório
 
 ## Exemplo de observabilidade — pacote 11
 
-Na aba **Regime geral**, **Executar lote misto** envia três itens ao endpoint de observabilidade: um válido, um com classificação inexistente e um com várias violações estruturais acumuladas (códigos VAL). O painel mostra os estados individuais, ponteiros de erro e JSON com total parcial. O cliente tipado `calcularObservabilidade` mantém o transporte pela Factory e usa a mesma origem, sem persistência de dados fiscais.
+Na aba **Regime geral**, **Executar lote misto** envia cinco itens ao endpoint de observabilidade: um válido, classificação inexistente (REG-005), violações estruturais acumuladas (VAL), NCM/NBS simultâneos (REG-001) e CST inexistente (REG-004). O painel mostra os estados individuais, ponteiros de erro e JSON com total parcial. O cliente tipado `calcularObservabilidade` mantém o transporte pela Factory e usa a mesma origem, sem persistência de dados fiscais.
 
-Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: sem acumulação de todas as violações por item e sem equivalência integral dos códigos Java.
+Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL e mapeia REG-001 a REG-006; os demais códigos de negócio e ponteiros específicos Java permanecem pendentes.
 
 ## Requisitos
 
