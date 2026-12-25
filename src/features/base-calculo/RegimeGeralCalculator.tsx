@@ -64,6 +64,7 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
         { ...exemplo.itens[0], numero: 4, nbs: '122012000' },
         { ...exemplo.itens[0], numero: 5, cst: '999' },
         { ...exemplo.itens[0], numero: 6, baseCalculo: undefined },
+        { ...exemplo.itens[0], numero: 7, tributacaoRegular: { cst: '000', cClassTrib: '000001' } },
       ] }));
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'Não foi possível acessar a API.');
@@ -133,7 +134,7 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
         </fieldset>
       </form>
       <h3>Observabilidade por item</h3>
-      <p>Exemplo de lote misto: item calculado, classificação inexistente (REG-005), violações estruturais acumuladas (VAL), NCM/NBS simultâneos (REG-001), CST inexistente (REG-004) e base de cálculo ausente (REG-025). Os erros de negócio apontam o campo responsável, como <code>#/itens/5/baseCalculo</code>; o total considera apenas o item válido e erros globais continuam interrompendo a operação.</p>
+      <p>Exemplo de lote misto: item calculado, classificação inexistente (REG-005), violações estruturais acumuladas (VAL), NCM/NBS simultâneos (REG-001), CST inexistente (REG-004) e base de cálculo ausente (REG-025) e tributação regular indevida (REG-022). Os erros de negócio apontam o campo responsável, como <code>#/itens/5/baseCalculo</code> e <code>#/itens/6/tributacaoRegular</code>; o total considera apenas o item válido e erros globais continuam interrompendo a operação.</p>
       <button type="button" disabled={pending} onClick={demonstrarLote}>Executar lote misto</button>
       {lote && <section aria-label="Resultado do lote"><ul>{lote.objetos.map((item, index) => <li key={index}>Item {item.nObj}: {item.estadoItem}{item.erros?.map(erro => <p key={erro.pointer}>{erro.code}: {erro.detail} ({erro.pointer})</p>)}</li>)}</ul><pre>{JSON.stringify(lote, null, 2)}</pre></section>}
       <details>
