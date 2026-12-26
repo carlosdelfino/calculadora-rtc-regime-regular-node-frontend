@@ -124,9 +124,9 @@ const isClassificacao = (item: unknown): item is ClassificacaoTributaria => !!it
 
 export class ApiError extends Error {
   readonly code: string;
-  readonly details: { field?: string }[];
+  readonly details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string }[];
   readonly nextStep: string;
-  constructor(message: string, code: string, details: { field?: string }[], nextStep: string) {
+  constructor(message: string, code: string, details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string }[], nextStep: string) {
     super(message);
     this.code = code;
     this.details = details;
@@ -529,6 +529,10 @@ export class CalculatorClient {
     });
     const payload = await response.json();
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    if (!response.ok && Array.isArray(payload.errors)) {
+      const primeiro = payload.errors[0] ?? {};
+      throw new ApiError(`${primeiro.code ?? 'ERRO'}: ${primeiro.detail ?? 'Erros de validação.'}`, 'BUSINESS_VALIDATION', payload.errors, payload.nest_step || 'Corrija os campos apontados.');
+    }
     if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
     return payload;
   }
