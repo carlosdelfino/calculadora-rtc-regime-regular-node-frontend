@@ -25,6 +25,9 @@ test('RTC-036 RTC-040 observabilidade mostra sucesso, VAL e REG no mesmo lote', 
   await expect(result).toContainText('Item 6: INCONSISTENCIA_ENTRADA');
   await expect(result).toContainText('REG-025');
   await expect(result).toContainText('#/itens/5/baseCalculo');
+  await expect(result).toContainText('Item 7: INCONSISTENCIA_ENTRADA');
+  await expect(result).toContainText('REG-022');
+  await expect(result).toContainText('#/itens/6/tributacaoRegular');
 });
 
 test('RTC-006 RTC-007 build servido pelo backend calcula CBS/IBS e IS', async ({ page }) => {
