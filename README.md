@@ -225,6 +225,8 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-26 | 0.14.0 | Botão "Executar com erro global": demonstra 422 com lista `errors[]` (ErroDetalhe) na observabilidade; RTC-046 validado |
+| 2026-12-24 | 0.13.0 | Sétimo item do lote misto: tributação regular indevida (REG-022); RTC-044 validado |
 | 2026-12-07 | 0.11.0 | Aba Regime geral: apuração ROC com cenários restauráveis (integral, nominais, IS, erros) e cliente tipado; RTC-034 validado |
 | 2026-12-06 | 0.10.0 | Aba Operacional: catálogo de erros, download por plataforma e status de versão; RTC-031 validado |
 | 2026-12-02 | 0.9.0 | Aba Auxiliares: nomenclatura, validadores NBS/NCM, alíquota por ente, grupos DF-e/atores, fundamentações, cronogramas e versão da base; RTC-029 validado |

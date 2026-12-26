@@ -311,3 +311,13 @@ test('RTC-034 regime-geral: apuração integral, nominais e erros de validação
   await expect(page.getByRole('alert')).toContainText('NOT_FOUND');
   expect(failures).toEqual([]);
 });
+
+test('RTC-046 observabilidade expõe erros globais como lista no leiaute ErroDetalhe', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Regime geral', exact: true }).click();
+  await page.getByRole('button', { name: 'Executar com erro global' }).click();
+  const result = page.getByRole('region', { name: 'Erros globais' });
+  await expect(result).toContainText('HTTP 422');
+  await expect(result).toContainText('REG-01');
+  await expect(result).toContainText('#/municipio');
+});

@@ -70,6 +70,20 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
       setError(failure instanceof ApiError ? failure.message : 'Não foi possível acessar a API.');
     } finally { setPending(false); onBusyChange(false); }
   }
+
+  const [errosGlobais, setErrosGlobais] = useState<ApiError['details'] | null>(null);
+
+  /** Demonstra erros globais: operação interrompida com lista errors[] no leiaute ErroDetalhe do Java. */
+  async function demonstrarErroGlobal() {
+    setPending(true); onBusyChange(true); setError(''); setLote(null); setErrosGlobais(null);
+    const exemplo = cenarios['Tributação integral 2026 (NF-e, NCM)'];
+    try {
+      await client.calcularObservabilidade({ ...exemplo, id: 'demo-obs-2', versao: '0.0.1', municipio: 9999999, itens: [exemplo.itens[0]] });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.details.length) setErrosGlobais(failure.details);
+      else setError(failure instanceof ApiError ? failure.message : 'Não foi possível acessar a API.');
+    } finally { setPending(false); onBusyChange(false); }
+  }
   const [pending, setPending] = useState(false);
 
   async function apurar(event: FormEvent<HTMLFormElement>) {
@@ -136,7 +150,9 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
       <h3>Observabilidade por item</h3>
       <p>Exemplo de lote misto: item calculado, classificação inexistente (REG-005), violações estruturais acumuladas (VAL), NCM/NBS simultâneos (REG-001), CST inexistente (REG-004) e base de cálculo ausente (REG-025) e tributação regular indevida (REG-022). Os erros de negócio apontam o campo responsável, como <code>#/itens/5/baseCalculo</code> e <code>#/itens/6/tributacaoRegular</code>; o total considera apenas o item válido e erros globais continuam interrompendo a operação.</p>
       <button type="button" disabled={pending} onClick={demonstrarLote}>Executar lote misto</button>
+      <button type="button" disabled={pending} onClick={demonstrarErroGlobal}>Executar com erro global</button>
       {lote && <section aria-label="Resultado do lote"><ul>{lote.objetos.map((item, index) => <li key={index}>Item {item.nObj}: {item.estadoItem}{item.erros?.map(erro => <p key={erro.pointer}>{erro.code}: {erro.detail} ({erro.pointer})</p>)}</li>)}</ul><pre>{JSON.stringify(lote, null, 2)}</pre></section>}
+      {errosGlobais && <section aria-label="Erros globais"><p>Erros globais (HTTP 422) interrompem a operação; cada erro traz <code>type</code> com o catálogo e <code>pointer</code> com o campo:</p><ul>{errosGlobais.map((erro, index) => <li key={index}>{erro.code}: {erro.detail} ({erro.pointer})</li>)}</ul><pre>{JSON.stringify(errosGlobais, null, 2)}</pre></section>}
       <details>
         <summary>Cenários restauráveis</summary>
         <ul className="result-list">{Object.entries(cenarios).map(([nome, valor]) => <li key={nome}>
