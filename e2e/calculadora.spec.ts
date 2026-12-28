@@ -321,3 +321,17 @@ test('RTC-046 observabilidade expõe erros globais como lista no leiaute ErroDet
   await expect(result).toContainText('REG-01');
   await expect(result).toContainText('#/municipio');
 });
+
+test('RTC-048 operacional lista tipos de documento XML por operação', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Operacional', exact: true }).click();
+  await page.getByLabel('Operação').selectOption('xml-geracao');
+  await page.getByRole('button', { name: 'Consultar' }).click();
+  await expect(page.getByRole('complementary')).toContainText('geração de XML');
+  await expect(page.getByRole('complementary')).toContainText('NFe (nfe, v1.36)');
+  await expect(page.getByRole('complementary')).toContainText('NF3E (nf3e, v1.14a)');
+  await page.getByLabel('Operação').selectOption('xml-validacao');
+  await page.getByRole('button', { name: 'Consultar' }).click();
+  await expect(page.getByRole('complementary')).toContainText('validação de XML');
+  await expect(page.getByRole('complementary')).toContainText('NFSe (nfse, v1.01.03 - NT004)');
+});

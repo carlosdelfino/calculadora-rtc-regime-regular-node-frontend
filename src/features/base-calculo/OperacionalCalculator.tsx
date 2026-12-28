@@ -10,15 +10,16 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, ClientFactory } from '../../api/client.ts';
-import type { ErroDescricao, VersaoStatus } from '../../api/client.ts';
+import type { ErroDescricao, VersaoStatus, TipoDocumentoXml } from '../../api/client.ts';
 
 const client = ClientFactory.createCalculator();
 
-type Consulta = 'erro' | 'download' | 'versao';
+type Consulta = 'erro' | 'download' | 'versao' | 'xml-geracao' | 'xml-validacao';
 type Saida =
   | { tipo: 'erro'; valor: ErroDescricao }
   | { tipo: 'download'; valor: { platform: string; downloadUrl: string | null } }
-  | { tipo: 'versao'; valor: VersaoStatus };
+  | { tipo: 'versao'; valor: VersaoStatus }
+  | { tipo: 'xml'; operacao: string; valor: TipoDocumentoXml[] };
 
 /** Exemplos restauráveis, cobrindo sucesso e caminhos de erro do contrato. */
 const cenarios: Record<string, Record<string, string>> = {
@@ -27,6 +28,8 @@ const cenarios: Record<string, Record<string, string>> = {
   'Código inexistente (404)': { consulta: 'erro', codigoErro: 'REG-017' },
   'Download Windows': { consulta: 'download', plataforma: 'windows' },
   'Status de versão': { consulta: 'versao' },
+  'Tipos XML geráveis': { consulta: 'xml-geracao' },
+  'Tipos XML validáveis': { consulta: 'xml-validacao' },
 };
 
 /**
@@ -48,7 +51,8 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
     try {
       if (consulta === 'erro') setSaida({ tipo: 'erro', valor: await client.consultarErro(String(v.codigoErro)) });
       else if (consulta === 'download') setSaida({ tipo: 'download', valor: await client.resolverUrlDownload(String(v.plataforma)) });
-      else setSaida({ tipo: 'versao', valor: await client.consultarStatusVersao() });
+      else if (consulta === 'versao') setSaida({ tipo: 'versao', valor: await client.consultarStatusVersao() });
+      else setSaida({ tipo: 'xml', operacao: consulta === 'xml-geracao' ? 'geração' : 'validação', valor: await client.listarTiposXml(consulta === 'xml-geracao' ? 'geracao' : 'validacao') });
     } catch (failure) {
       setError(failure instanceof ApiError ? `${failure.code}: ${failure.message} ${failure.nextStep}` : 'Não foi possível acessar a API. Verifique a conexão e tente novamente.');
     } finally { setPending(false); onBusyChange(false); }
@@ -65,6 +69,8 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
               <option value="erro">Descrição de código de erro</option>
               <option value="download">URL de download</option>
               <option value="versao">Status de versão offline</option>
+              <option value="xml-geracao">Tipos XML geráveis</option>
+              <option value="xml-validacao">Tipos XML validáveis</option>
             </select></label>
             {consulta === 'erro' && <label>Código<input name="codigoErro" pattern="(REG|CAL|VAL)-[0-9]{3}" defaultValue={defaults.codigoErro ?? 'REG-005'} required /></label>}
             {consulta === 'download' && <label>Plataforma<input name="plataforma" defaultValue={defaults.plataforma ?? 'windows'} required /></label>}
@@ -97,6 +103,10 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
         <div><dt>Data da base</dt><dd><output>{saida.valor.dataDbLocal ?? '—'} × {saida.valor.dataDbRemota ?? 'indisponível'}</output></dd></div>
         <div><dt>Aplicação atualizada</dt><dd><output>{saida.valor.aplicacaoAtualizada ? 'sim' : 'não'}</output></dd></div>
         <div><dt>Base atualizada</dt><dd><output>{saida.valor.dbAtualizada ? 'sim' : 'não'}</output></dd></div>
+      </dl>}
+      {saida?.tipo === 'xml' && <dl className="base-results">
+        <div><dt>Operação</dt><dd><output>{saida.operacao} de XML</output></dd></div>
+        <div><dt>Tipos</dt><dd><output>{saida.valor.map(t => `${t.nome} (${t.mnemonico}, ${t.versaoNotaTecnica})`).join(', ')}</output></dd></div>
       </dl>}
       {saida && <details><summary>Ver contrato JSON</summary><pre>{JSON.stringify(saida.valor, null, 2)}</pre></details>}
       {!saida && !error && <p>Execute uma consulta ou restaure um cenário para ver o resultado.</p>}
