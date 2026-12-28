@@ -51,6 +51,7 @@ export type Transferencia = { valor: number; inicioVigencia: string; fimVigencia
 export type ValidacaoAplicavel = { cClassTrib: string; nbs?: string; ncm?: string; dataOcorrenciaFatoGerador: string; valido: boolean; nest_step?: string };
 export type VersaoApp = { versaoApp: string; descricaoVersaoApp: string; versaoDb: string; descricaoVersaoDb: string; dataVersaoDb: string; ambiente: string; nest_step?: string };
 export type ErroDescricao = { codigo: string; titulo: string; descricao: string; nest_step?: string };
+export type TipoDocumentoXml = { nome: string; mnemonico: string; versaoNotaTecnica: string };
 export type VersaoStatus = { aplicacaoAtualizada: boolean; dbAtualizada: boolean; dataDbAtualizada: boolean; versaoAplicacaoLocal: string; versaoAplicacaoRemota: string | null; versaoDbLocal: string | null; versaoDbRemota: string | null; dataDbLocal: string | null; dataDbRemota: string | null; nest_step?: string };
 export type RegimeGeralItem = {
   numero: number; ncm?: string; nbs?: string; cst: string; cClassTrib: string;
@@ -462,6 +463,19 @@ export class CalculatorClient {
     const payload = await this.postPath('/calculadora/regime-geral', input);
     if (!Array.isArray(payload.objetos) || !payload.objetos.every(o => typeof o === 'object' && o !== null && 'tribCalc' in o)) throw new Error('Resposta inesperada da API.');
     return payload as unknown as RegimeGeralResult;
+  }
+
+  /**
+   * Lista os tipos de documento XML suportados pelo Java para a operação,
+   * conforme TipoDocumento.getDocumentosGeracao/Validacao.
+   * @param operacao 'geracao' lista os documentos geráveis; 'validacao' os validáveis.
+   * @returns Vetor de TipoDocumentoDTO (nome, mnemonico, versaoNotaTecnica).
+   */
+  async listarTiposXml(operacao: 'geracao' | 'validacao'): Promise<TipoDocumentoXml[]> {
+    const payload = await this.get(`/calculadora/xml/${operacao === 'geracao' ? 'generate' : 'validate'}`);
+    const tipos = (payload as { tipos?: unknown })?.tipos;
+    if (!Array.isArray(tipos) || !tipos.every(t => typeof t === 'object' && t !== null && 'mnemonico' in t)) throw new Error('Resposta inesperada da API.');
+    return tipos as TipoDocumentoXml[];
   }
 
   /** Descrição catalogada de um código de erro REG/CAL/VAL; desconhecido dispara ApiError 404. */
