@@ -9,6 +9,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, ClientFactory } from '../src/api/client.ts';
 
+test('RTC-050 cliente gera XML BPe com ROC e propaga rejeições e contratos inválidos', async () => {
+  const roc = { objetos: [{ tribCalc: { IBSCBS: { CST: '000', cClassTrib: '000001' } } }] };
+  const client = ClientFactory.createCalculator(async (url, options) => {
+    assert.equal(url, '/calculadora/xml/generate?tipo=bpe');
+    assert.equal(options?.method, 'POST');
+    assert.deepEqual(JSON.parse(String(options?.body)), roc);
+    return Response.json({ tipo: 'bpe', xml: '<infBPe/>', nest_step: 'Validar documento completo' });
+  });
+  assert.equal((await client.gerarXmlBpe(roc)).xml, '<infBPe/>');
+  for (const payload of [null, [], {}, { tipo: 'nfe', xml: 'x', nest_step: 'x' }, { tipo: 'bpe', xml: 1, nest_step: 'x' }, { tipo: 'bpe', xml: '<x/>' }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).gerarXmlBpe(roc), /Resposta inesperada/);
+  }
+  const failure = ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_ROC', message: 'Um item obrigatório.', details: [{ field: 'objetos' }] }, nest_step: 'Corrigir ROC' }, { status: 422 }));
+  await assert.rejects(() => failure.gerarXmlBpe(roc), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_ROC' && error.nextStep === 'Corrigir ROC' && error.details[0].field === 'objetos');
+});
+
 test('RTC-036 cliente observabilidade preserva estados e rejeita contrato inválido', async () => {
   const input = { municipio: 2611606, itens: [] };
   const client = ClientFactory.createCalculator(async url => {

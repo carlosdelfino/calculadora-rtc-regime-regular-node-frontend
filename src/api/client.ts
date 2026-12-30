@@ -52,6 +52,8 @@ export type ValidacaoAplicavel = { cClassTrib: string; nbs?: string; ncm?: strin
 export type VersaoApp = { versaoApp: string; descricaoVersaoApp: string; versaoDb: string; descricaoVersaoDb: string; dataVersaoDb: string; ambiente: string; nest_step?: string };
 export type ErroDescricao = { codigo: string; titulo: string; descricao: string; nest_step?: string };
 export type TipoDocumentoXml = { nome: string; mnemonico: string; versaoNotaTecnica: string };
+export type XmlBpeInput = { objetos: { nObj?: number; tribCalc: { IBSCBS: Record<string, unknown> } }[]; oper?: { gCompraGov?: { tpEnteGov?: number; pRedutor?: string; tpOperGov?: number } } };
+export type XmlBpeResult = { tipo: 'bpe'; xml: string; nest_step: string };
 export type VersaoStatus = { aplicacaoAtualizada: boolean; dbAtualizada: boolean; dataDbAtualizada: boolean; versaoAplicacaoLocal: string; versaoAplicacaoRemota: string | null; versaoDbLocal: string | null; versaoDbRemota: string | null; dataDbLocal: string | null; dataDbRemota: string | null; nest_step?: string };
 export type RegimeGeralItem = {
   numero: number; ncm?: string; nbs?: string; cst: string; cClassTrib: string;
@@ -476,6 +478,19 @@ export class CalculatorClient {
     const tipos = (payload as { tipos?: unknown })?.tipos;
     if (!Array.isArray(tipos) || !tipos.every(t => typeof t === 'object' && t !== null && 'mnemonico' in t)) throw new Error('Resposta inesperada da API.');
     return tipos as TipoDocumentoXml[];
+  }
+
+  /**
+   * Gera o fragmento tributário BPe normal sem executar validação XSD ou assinatura.
+   * Encapsula o XML em JSON para preservar a orientação nest_step da API Node.
+   * @param roc ROC com exatamente um item e IBS/CBS calculado.
+   * @returns Fragmento XML e orientação de uso seguro.
+   * @throws {ApiError} Entrada ROC rejeitada pelo backend.
+   */
+  async gerarXmlBpe(roc: XmlBpeInput): Promise<XmlBpeResult> {
+    const payload = await this.postPath('/calculadora/xml/generate?tipo=bpe', roc);
+    if (payload.tipo !== 'bpe' || typeof payload.xml !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as XmlBpeResult;
   }
 
   /** Descrição catalogada de um código de erro REG/CAL/VAL; desconhecido dispara ApiError 404. */

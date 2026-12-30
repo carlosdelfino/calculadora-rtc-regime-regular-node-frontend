@@ -18,7 +18,25 @@ e consome a API do repositório
 
 Na aba **Regime geral**, **Executar lote misto** envia sete itens ao endpoint de observabilidade: um válido, classificação inexistente (REG-005), violações estruturais acumuladas (VAL), NCM/NBS simultâneos (REG-001), CST inexistente (REG-004) base de cálculo ausente (REG-025, ponteiro `#/itens/5/baseCalculo`) e tributação regular indevida (REG-022, ponteiro `#/itens/6/tributacaoRegular`). O painel mostra os estados individuais, ponteiros de erro e JSON com total parcial. O cliente tipado `calcularObservabilidade` mantém o transporte pela Factory e usa a mesma origem, sem persistência de dados fiscais.
 
-Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL, mapeia os REG/CAL de negócio já implementados com ponteiros por campo e estado por categoria do Java; acumulação de erros de negócio por item permanece pendente.
+Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL, mapeia os REG/CAL de negócio já implementados com ponteiros por campo e estado por categoria do Java; erros de negócio retornam o primeiro por item, como o Java.
+
+## Pacote 18 — exemplos de geração XML BPe (0.16.0)
+
+Na aba **Operacional**, selecione **Gerar fragmento XML BPe** ou restaure
+**BPe simples**, **BPe com compra governamental** ou **BPe com dois itens
+(erro)**. O campo **ROC em JSON** é editável. O cliente tipado `gerarXmlBpe`
+usa `POST /calculadora/xml/generate?tipo=bpe`, na mesma origem, e recebe
+`{ tipo, xml, nest_step }`. O XML é exibido como texto, nunca como HTML.
+Não há persistência dos dados fiscais.
+
+Os valores dos exemplos são ilustrativos: o serviço não recalcula o ROC.
+O fragmento não é uma nota completa/assinada e não foi validado por XSD.
+Somente BPe normal foi portado; os catálogos de tipos continuam descrevendo
+o suporte Java, não suporte integral no Node.
+
+Verificação RTC-050: `npm test` cobre contrato, falhas e resposta inválida;
+`npm run test:e2e` cobre XML simples, compra governamental, dois itens
+rejeitados e JSON malformado pela interface com backend real.
 
 ## Requisitos
 
@@ -225,6 +243,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-30 | 0.16.0 | Exemplos editáveis de BPe simples, compra governamental e rejeição de dois itens; cliente tipado e RTC-050 |
 | 2026-12-28 | 0.15.0 | Aba Operacional lista tipos de documento XML geráveis/validáveis (`listarTiposXml`); RTC-048 validado |
 | 2026-12-26 | 0.14.0 | Botão "Executar com erro global": demonstra 422 com lista `errors[]` (ErroDetalhe) na observabilidade; RTC-046 validado |
 | 2026-12-24 | 0.13.0 | Sétimo item do lote misto: tributação regular indevida (REG-022); RTC-044 validado |
