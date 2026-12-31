@@ -20,6 +20,16 @@ Na aba **Regime geral**, **Executar lote misto** envia sete itens ao endpoint de
 
 Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL, mapeia os REG/CAL de negócio já implementados com ponteiros por campo e estado por categoria do Java; erros de negócio retornam o primeiro por item, como o Java.
 
+## Pacote 19 — geração XML por documento (0.17.0)
+
+A opção **Gerar XML do ROC** da aba **Operacional** escolhe o documento
+(nfe, nfce, cte, cte-simplificado, bpe, bpe-tm, nf3e) e envia o ROC editável a
+`gerarXml(tipo, roc)`. Cenários: **NF-e com dois itens**, **NF3e com dois
+itens**, **BPe simples**, **BPe TM com compra governamental** e **CT-e com dois
+itens (erro)**. O resultado de `/calculadora/regime-geral` pode ser colado
+diretamente. XML exibido como texto; valores ilustrativos, sem recálculo nem
+persistência. Verificação RTC-052: `npm test` e `npm run test:e2e`.
+
 ## Pacote 18 — exemplos de geração XML BPe (0.16.0)
 
 Na aba **Operacional**, selecione **Gerar fragmento XML BPe** ou restaure
@@ -243,6 +253,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-31 | 0.17.0 | Geração XML por documento na aba Operacional (NF-e, NF3e, BPe TM e CT-e inválido); RTC-052 |
 | 2026-12-30 | 0.16.0 | Exemplos editáveis de BPe simples, compra governamental e rejeição de dois itens; cliente tipado e RTC-050 |
 | 2026-12-28 | 0.15.0 | Aba Operacional lista tipos de documento XML geráveis/validáveis (`listarTiposXml`); RTC-048 validado |
 | 2026-12-26 | 0.14.0 | Botão "Executar com erro global": demonstra 422 com lista `errors[]` (ErroDetalhe) na observabilidade; RTC-046 validado |
