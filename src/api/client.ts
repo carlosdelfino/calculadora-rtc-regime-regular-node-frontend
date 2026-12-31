@@ -55,6 +55,8 @@ export type TipoDocumentoXml = { nome: string; mnemonico: string; versaoNotaTecn
 export type TipoGeracaoXml = 'nfe' | 'nfce' | 'cte' | 'cte-simplificado' | 'bpe' | 'bpe-tm' | 'nf3e';
 export type XmlRocInput = { objetos: { nObj?: number; tribCalc: { IS?: Record<string, unknown>; IBSCBS: Record<string, unknown> } }[]; oper?: { gCompraGov?: { tpEnteGov?: number; pRedutor?: string; tpOperGov?: number } } | null; total?: { tribCalc: Record<string, unknown> } };
 export type XmlGeradoResult = { tipo: TipoGeracaoXml; xml: string; nest_step: string };
+export type TipoValidacaoXml = TipoGeracaoXml | 'nfse';
+export type XmlValidadoResult = { valido: true; tipo: TipoValidacaoXml; subtipo: 'grupo' | 'nota'; nest_step: string };
 export type VersaoStatus = { aplicacaoAtualizada: boolean; dbAtualizada: boolean; dataDbAtualizada: boolean; versaoAplicacaoLocal: string; versaoAplicacaoRemota: string | null; versaoDbLocal: string | null; versaoDbRemota: string | null; dataDbLocal: string | null; dataDbRemota: string | null; nest_step?: string };
 export type RegimeGeralItem = {
   numero: number; ncm?: string; nbs?: string; cst: string; cClassTrib: string;
@@ -128,9 +130,9 @@ const isClassificacao = (item: unknown): item is ClassificacaoTributaria => !!it
 
 export class ApiError extends Error {
   readonly code: string;
-  readonly details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string }[];
+  readonly details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string; linha?: number; coluna?: number; regra?: string }[];
   readonly nextStep: string;
-  constructor(message: string, code: string, details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string }[], nextStep: string) {
+  constructor(message: string, code: string, details: { field?: string; code?: string; title?: string; detail?: string; pointer?: string; type?: string; linha?: number; coluna?: number; regra?: string }[], nextStep: string) {
     super(message);
     this.code = code;
     this.details = details;
@@ -493,6 +495,26 @@ export class CalculatorClient {
     const payload = await this.postPath(`/calculadora/xml/generate?${query({ tipo })}`, roc);
     if (typeof payload.tipo !== 'string' || typeof payload.xml !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
     return payload as XmlGeradoResult;
+  }
+
+  /**
+   * Valida um XML contra o XSD grupo ou nota do documento, como XmlService.validarXml do Java.
+   * @param tipo Mnemonico do documento (inclui nfse, só validável).
+   * @param subtipo grupo (grupo tributário) ou nota (documento completo).
+   * @param xml Documento UTF-8 enviado como application/xml.
+   * @returns Resultado positivo com orientação.
+   * @throws {ApiError} XML_INVALIDO com details [{field, linha, coluna, regra}] ou parâmetro inválido.
+   */
+  async validarXml(tipo: TipoValidacaoXml, subtipo: 'grupo' | 'nota', xml: string): Promise<XmlValidadoResult> {
+    const transport = this.transport;
+    const response = await transport(`/calculadora/xml/validate?${query({ tipo, subtipo })}`, {
+      method: 'POST', headers: { 'content-type': 'application/xml' }, body: xml, signal: AbortSignal.timeout(15000),
+    });
+    const payload = await response.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Resposta inesperada da API.');
+    if (!response.ok) throw new ApiError(payload.error?.message || 'Falha na API.', payload.error?.code || 'HTTP_ERROR', payload.error?.details || [], payload.nest_step || 'Tente novamente.');
+    if (payload.valido !== true || typeof payload.tipo !== 'string' || typeof payload.nest_step !== 'string') throw new Error('Resposta inesperada da API.');
+    return payload as XmlValidadoResult;
   }
 
   /** Descrição catalogada de um código de erro REG/CAL/VAL; desconhecido dispara ApiError 404. */
