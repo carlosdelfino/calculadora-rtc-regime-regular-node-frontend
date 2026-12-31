@@ -322,6 +322,29 @@ test('RTC-046 observabilidade expõe erros globais como lista no leiaute ErroDet
   await expect(result).toContainText('#/municipio');
 });
 
+test('RTC-050 operacional gera fragmento BPe, compra governamental e rejeita ROC inválido', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Operacional', exact: true }).click();
+  await page.getByLabel('Operação').selectOption('bpe');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  const resultado = page.getByRole('region', { name: 'Fragmento XML BPe' });
+  await expect(resultado).toContainText('<infBPe xmlns="http://www.portalfiscal.inf.br/bpe">');
+  await expect(resultado).toContainText('<CST>000</CST><cClassTrib>000001</cClassTrib>');
+  await expect(resultado).toContainText('não um bilhete completo');
+  await expect(resultado.locator('infBPe')).toHaveCount(0);
+  await page.getByText('Cenários restauráveis', { exact: true }).click();
+  await page.getByRole('button', { name: 'BPe com compra governamental', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(resultado).toContainText('<tpEnteGov>1</tpEnteGov><pRedutor>60.00</pRedutor><tpOperGov>1</tpOperGov>');
+  await page.getByRole('button', { name: 'BPe com dois itens (erro)', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('INVALID_ROC');
+  await expect(resultado).toHaveCount(0);
+  await page.getByLabel('ROC em JSON').fill('{');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('JSON do ROC inválido');
+});
+
 test('RTC-048 operacional lista tipos de documento XML por operação', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Operacional', exact: true }).click();
