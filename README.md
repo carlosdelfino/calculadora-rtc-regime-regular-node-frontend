@@ -20,6 +20,15 @@ Na aba **Regime geral**, **Executar lote misto** envia sete itens ao endpoint de
 
 Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL, mapeia os REG/CAL de negócio já implementados com ponteiros por campo e estado por categoria do Java; erros de negócio retornam o primeiro por item, como o Java.
 
+## Pacote 20 — validação XML (0.18.0)
+
+A opção **Validar XML (XSD)** da aba **Operacional** escolhe documento
+(inclui nfse) e subtipo (grupo/nota) e envia o XML a `validarXml(tipo,
+subtipo, xml)` como `application/xml`. Cenários: **Validar grupo NF-e**,
+**CST inválido (erro)** e **grupo validado como nota (erro)**; o XML gerado
+pela opção anterior pode ser colado para conferência. Erros mostram código,
+linha/coluna e regra `cvc-*`. Verificação RTC-054: `npm test` e `npm run test:e2e`.
+
 ## Pacote 19 — geração XML por documento (0.17.0)
 
 A opção **Gerar XML do ROC** da aba **Operacional** escolhe o documento
@@ -253,6 +262,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-31 | 0.18.0 | Validação XML (XSD) na aba Operacional com regra e posição do erro; RTC-054 |
 | 2026-12-31 | 0.17.0 | Geração XML por documento na aba Operacional (NF-e, NF3e, BPe TM e CT-e inválido); RTC-052 |
 | 2026-12-30 | 0.16.0 | Exemplos editáveis de BPe simples, compra governamental e rejeição de dois itens; cliente tipado e RTC-050 |
 | 2026-12-28 | 0.15.0 | Aba Operacional lista tipos de documento XML geráveis/validáveis (`listarTiposXml`); RTC-048 validado |

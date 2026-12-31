@@ -25,6 +25,23 @@ test('RTC-052 cliente gera XML por documento e propaga rejeições e contratos i
   await assert.rejects(() => failure.gerarXml('cte', roc), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_ROC' && error.nextStep === 'Corrigir ROC' && error.details[0].field === 'objetos');
 });
 
+test('RTC-054 cliente valida XML com application/xml e propaga XML_INVALIDO com posição', async () => {
+  const client = ClientFactory.createCalculator(async (url, options) => {
+    assert.equal(url, '/calculadora/xml/validate?tipo=nfse&subtipo=nota');
+    assert.equal(options?.method, 'POST');
+    assert.equal((options?.headers as Record<string, string>)['content-type'], 'application/xml');
+    assert.equal(options?.body, '<NFSe/>');
+    return Response.json({ valido: true, tipo: 'nfse', subtipo: 'nota', nest_step: 'ok' });
+  });
+  assert.equal((await client.validarXml('nfse', 'nota', '<NFSe/>')).valido, true);
+  for (const payload of [null, [], { valido: false, tipo: 'nfe', nest_step: 'x' }, { valido: true, tipo: 1, nest_step: 'x' }, { valido: true, tipo: 'nfe' }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).validarXml('nfe', 'grupo', '<a/>'), /Resposta inesperada/);
+  }
+  const falha = ClientFactory.createCalculator(async () => Response.json({ error: { code: 'XML_INVALIDO', message: 'Erro na linha 2, coluna 3', details: [{ field: 'xml', linha: 2, coluna: 3, regra: 'cvc-pattern-valid' }] }, nest_step: 'Corrigir' }, { status: 422 }));
+  await assert.rejects(() => falha.validarXml('nfe', 'grupo', '<a/>'), (error: unknown) => error instanceof ApiError && error.code === 'XML_INVALIDO' && error.details[0].regra === 'cvc-pattern-valid' && error.details[0].linha === 2);
+  await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json({}, { status: 500 })).validarXml('nfe', 'grupo', '<a/>'), (error: unknown) => error instanceof ApiError && error.code === 'HTTP_ERROR');
+});
+
 test('RTC-036 cliente observabilidade preserva estados e rejeita contrato inválido', async () => {
   const input = { municipio: 2611606, itens: [] };
   const client = ClientFactory.createCalculator(async url => {

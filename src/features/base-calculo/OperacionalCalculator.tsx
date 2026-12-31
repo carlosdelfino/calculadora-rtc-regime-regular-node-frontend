@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, ClientFactory } from '../../api/client.ts';
-import type { ErroDescricao, VersaoStatus, TipoDocumentoXml, XmlRocInput, XmlGeradoResult, TipoGeracaoXml } from '../../api/client.ts';
+import type { ErroDescricao, VersaoStatus, TipoDocumentoXml, XmlRocInput, XmlGeradoResult, TipoGeracaoXml, TipoValidacaoXml, XmlValidadoResult } from '../../api/client.ts';
 
 const client = ClientFactory.createCalculator();
 
@@ -32,14 +32,45 @@ const exemploRoc: XmlRocInput = {
 const exemploCompraGov: XmlRocInput = { ...exemploRoc, oper: { gCompraGov: { tpEnteGov: 1, pRedutor: '60.00', tpOperGov: 1 } } };
 const exemploDoisItens: XmlRocInput = { ...exemploRoc, objetos: [exemploRoc.objetos[0], { ...exemploRoc.objetos[0], nObj: 2 }] };
 const json = (valor: unknown) => JSON.stringify(valor, null, 2);
+const TIPOS_VALIDACAO: TipoValidacaoXml[] = [...TIPOS_GERACAO, 'nfse'];
+/** Grupo tributário mínimo de NF-e válido no grupo.xsd (mesma forma do XML gerado). */
+const xmlGrupoNfe = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<infNFe xmlns="http://www.portalfiscal.inf.br/nfe">
+  <det nItem="1">
+    <imposto>
+      <IBSCBS>
+        <CST>000</CST>
+        <cClassTrib>000001</cClassTrib>
+        <gIBSCBS>
+          <vBC>100.00</vBC>
+          <gIBSUF>
+            <pIBSUF>0.10</pIBSUF>
+            <vIBSUF>0.10</vIBSUF>
+          </gIBSUF>
+          <gIBSMun>
+            <pIBSMun>0.00</pIBSMun>
+            <vIBSMun>0.00</vIBSMun>
+          </gIBSMun>
+          <vIBS>0.10</vIBS>
+          <gCBS>
+            <pCBS>0.90</pCBS>
+            <vCBS>0.90</vCBS>
+          </gCBS>
+        </gIBSCBS>
+      </IBSCBS>
+    </imposto>
+  </det>
+  <total/>
+</infNFe>`;
 
-type Consulta = 'erro' | 'download' | 'versao' | 'xml-geracao' | 'xml-validacao' | 'gerar-xml';
+type Consulta = 'erro' | 'download' | 'versao' | 'xml-geracao' | 'xml-validacao' | 'gerar-xml' | 'validar-xml';
 type Saida =
   | { tipo: 'erro'; valor: ErroDescricao }
   | { tipo: 'download'; valor: { platform: string; downloadUrl: string | null } }
   | { tipo: 'versao'; valor: VersaoStatus }
   | { tipo: 'xml'; operacao: string; valor: TipoDocumentoXml[] }
-  | { tipo: 'gerar-xml'; valor: XmlGeradoResult };
+  | { tipo: 'gerar-xml'; valor: XmlGeradoResult }
+  | { tipo: 'validar-xml'; valor: XmlValidadoResult };
 
 /** Exemplos restauráveis, cobrindo sucesso e caminhos de erro do contrato. */
 const cenarios: Record<string, Record<string, string>> = {
@@ -55,6 +86,9 @@ const cenarios: Record<string, Record<string, string>> = {
   'BPe simples': { consulta: 'gerar-xml', tipoXml: 'bpe', roc: json(exemploRoc) },
   'BPe TM com compra governamental': { consulta: 'gerar-xml', tipoXml: 'bpe-tm', roc: json(exemploCompraGov) },
   'CT-e com dois itens (erro)': { consulta: 'gerar-xml', tipoXml: 'cte', roc: json(exemploDoisItens) },
+  'Validar grupo NF-e': { consulta: 'validar-xml', tipoXml: 'nfe', subtipo: 'grupo', xml: xmlGrupoNfe },
+  'Validar grupo NF-e com CST inválido (erro)': { consulta: 'validar-xml', tipoXml: 'nfe', subtipo: 'grupo', xml: xmlGrupoNfe.replace('<CST>000</CST>', '<CST>00</CST>') },
+  'Validar grupo NF-e como nota (erro)': { consulta: 'validar-xml', tipoXml: 'nfe', subtipo: 'nota', xml: xmlGrupoNfe },
 };
 
 /**
@@ -78,9 +112,10 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
       else if (consulta === 'download') setSaida({ tipo: 'download', valor: await client.resolverUrlDownload(String(v.plataforma)) });
       else if (consulta === 'versao') setSaida({ tipo: 'versao', valor: await client.consultarStatusVersao() });
       else if (consulta === 'gerar-xml') setSaida({ tipo: 'gerar-xml', valor: await client.gerarXml(String(v.tipoXml) as TipoGeracaoXml, JSON.parse(String(v.roc))) });
+      else if (consulta === 'validar-xml') setSaida({ tipo: 'validar-xml', valor: await client.validarXml(String(v.tipoXml) as TipoValidacaoXml, String(v.subtipo) as 'grupo' | 'nota', String(v.xml)) });
       else setSaida({ tipo: 'xml', operacao: consulta === 'xml-geracao' ? 'geração' : 'validação', valor: await client.listarTiposXml(consulta === 'xml-geracao' ? 'geracao' : 'validacao') });
     } catch (failure) {
-      setError(failure instanceof SyntaxError ? 'JSON do ROC inválido. Corrija a entrada antes de gerar o XML.' : failure instanceof ApiError ? `${failure.code}: ${failure.message} ${failure.nextStep}` : 'Não foi possível acessar a API. Verifique a conexão e tente novamente.');
+      setError(failure instanceof SyntaxError ? 'JSON do ROC inválido. Corrija a entrada antes de gerar o XML.' : failure instanceof ApiError ? `${failure.code}: ${failure.message}${failure.details[0]?.regra ? ` [regra ${failure.details[0].regra}]` : ''} ${failure.nextStep}` : 'Não foi possível acessar a API. Verifique a conexão e tente novamente.');
     } finally { setPending(false); onBusyChange(false); }
   }
 
@@ -98,12 +133,20 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
               <option value="xml-geracao">Tipos XML geráveis</option>
               <option value="xml-validacao">Tipos XML validáveis</option>
               <option value="gerar-xml">Gerar XML do ROC</option>
+              <option value="validar-xml">Validar XML (XSD)</option>
             </select></label>
             {consulta === 'erro' && <label>Código<input name="codigoErro" pattern="(REG|CAL|VAL)-[0-9]{3}" defaultValue={defaults.codigoErro ?? 'REG-005'} required /></label>}
             {consulta === 'download' && <label>Plataforma<input name="plataforma" defaultValue={defaults.plataforma ?? 'windows'} required /></label>}
             {consulta === 'gerar-xml' && <label>Documento<select aria-label="Documento" name="tipoXml" defaultValue={defaults.tipoXml ?? 'nfe'}>
               {TIPOS_GERACAO.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
             </select></label>}
+            {consulta === 'validar-xml' && <label>Documento<select aria-label="Documento" name="tipoXml" defaultValue={defaults.tipoXml ?? 'nfe'}>
+              {TIPOS_VALIDACAO.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
+            </select></label>}
+            {consulta === 'validar-xml' && <label>Subtipo<select aria-label="Subtipo" name="subtipo" defaultValue={defaults.subtipo ?? 'grupo'}>
+              <option value="grupo">grupo</option><option value="nota">nota</option>
+            </select></label>}
+            {consulta === 'validar-xml' && <label>XML<textarea name="xml" rows={18} defaultValue={defaults.xml ?? xmlGrupoNfe} required /></label>}
             {consulta === 'gerar-xml' && <label>ROC em JSON<textarea name="roc" rows={18} defaultValue={defaults.roc ?? json(exemploRoc)} required /></label>}
           </div>
           <button type="submit" disabled={pending}>{pending ? 'Consultando…' : 'Consultar'}</button>
@@ -140,6 +183,11 @@ export function OperacionalCalculator({ onBusyChange }: { onBusyChange: (busy: b
         <div><dt>Tipos</dt><dd><output>{saida.valor.map(t => `${t.nome} (${t.mnemonico}, ${t.versaoNotaTecnica})`).join(', ')}</output></dd></div>
       </dl>}
       {saida?.tipo === 'gerar-xml' && <section aria-label="XML gerado"><p>Documento {saida.valor.tipo}. {saida.valor.nest_step}</p><pre>{saida.valor.xml}</pre></section>}
+      {saida?.tipo === 'validar-xml' && <dl className="base-results" aria-label="Resultado da validação">
+        <div><dt>Resultado</dt><dd><output>XML válido ({saida.valor.tipo}/{saida.valor.subtipo})</output></dd></div>
+        <div><dt>Orientação</dt><dd><output>{saida.valor.nest_step}</output></dd></div>
+      </dl>}
+      {consulta === 'validar-xml' && <p>Validação contra os XSD oficiais empacotados no Java; a primeira violação é exibida com linha, coluna e regra. Não verifica assinatura nem regras de negócio da SEFAZ. Cole o XML gerado pela opção anterior para conferi-lo.</p>}
       {consulta === 'gerar-xml' && <p>Valores ilustrativos de serialização, não de apuração: o backend não recalcula o ROC. Gera o grupo tributário do documento, sem nota completa nem assinatura. Cole aqui o resultado de /calculadora/regime-geral para serializá-lo.</p>}
       {saida && <details><summary>Ver contrato JSON</summary><pre>{JSON.stringify(saida.valor, null, 2)}</pre></details>}
       {!saida && !error && <p>Execute uma consulta ou restaure um cenário para ver o resultado.</p>}

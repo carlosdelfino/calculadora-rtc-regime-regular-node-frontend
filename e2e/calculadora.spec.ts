@@ -350,6 +350,31 @@ test('RTC-052 operacional gera XML de NF-e, NF3e, BPe TM e rejeita CT-e com dois
   await expect(page.getByRole('alert')).toContainText('JSON do ROC inválido');
 });
 
+test('RTC-054 operacional valida XML contra XSD, mostra regra e posição dos erros', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Operacional', exact: true }).click();
+  await page.getByLabel('Operação').selectOption('validar-xml');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByLabel('Resultado da validação')).toContainText('XML válido (nfe/grupo)');
+  await page.getByText('Cenários restauráveis', { exact: true }).click();
+  await page.getByRole('button', { name: 'Validar grupo NF-e com CST inválido (erro)', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('XML_INVALIDO');
+  await expect(page.getByRole('alert')).toContainText('linha 6, coluna 9');
+  await expect(page.getByRole('alert')).toContainText('regra cvc-pattern-valid');
+  await page.getByRole('button', { name: 'Validar grupo NF-e como nota (erro)', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('cvc-elt.1.a');
+  await page.getByLabel('Operação').selectOption('gerar-xml');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  const gerado = await page.getByRole('region', { name: 'XML gerado' }).locator('pre').textContent();
+  await page.getByLabel('Operação').selectOption('validar-xml');
+  await page.getByLabel('Subtipo').selectOption('grupo');
+  await page.getByRole('textbox', { name: 'XML', exact: true }).fill(gerado ?? '');
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click();
+  await expect(page.getByLabel('Resultado da validação')).toContainText('XML válido');
+});
+
 test('RTC-048 operacional lista tipos de documento XML por operação', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Operacional', exact: true }).click();
