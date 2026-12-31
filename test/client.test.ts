@@ -9,20 +9,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, ClientFactory } from '../src/api/client.ts';
 
-test('RTC-050 cliente gera XML BPe com ROC e propaga rejeições e contratos inválidos', async () => {
-  const roc = { objetos: [{ tribCalc: { IBSCBS: { CST: '000', cClassTrib: '000001' } } }] };
+test('RTC-052 cliente gera XML por documento e propaga rejeições e contratos inválidos', async () => {
+  const roc = { objetos: [{ nObj: 1, tribCalc: { IBSCBS: { CST: '000', cClassTrib: '000001' } } }], total: { tribCalc: {} } };
   const client = ClientFactory.createCalculator(async (url, options) => {
-    assert.equal(url, '/calculadora/xml/generate?tipo=bpe');
+    assert.equal(url, '/calculadora/xml/generate?tipo=cte-simplificado');
     assert.equal(options?.method, 'POST');
     assert.deepEqual(JSON.parse(String(options?.body)), roc);
-    return Response.json({ tipo: 'bpe', xml: '<infBPe/>', nest_step: 'Validar documento completo' });
+    return Response.json({ tipo: 'cte-simplificado', xml: '<infCte/>', nest_step: 'Validar grupo' });
   });
-  assert.equal((await client.gerarXmlBpe(roc)).xml, '<infBPe/>');
-  for (const payload of [null, [], {}, { tipo: 'nfe', xml: 'x', nest_step: 'x' }, { tipo: 'bpe', xml: 1, nest_step: 'x' }, { tipo: 'bpe', xml: '<x/>' }]) {
-    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).gerarXmlBpe(roc), /Resposta inesperada/);
+  assert.equal((await client.gerarXml('cte-simplificado', roc)).xml, '<infCte/>');
+  for (const payload of [null, [], {}, { tipo: 1, xml: 'x', nest_step: 'x' }, { tipo: 'nfe', xml: 1, nest_step: 'x' }, { tipo: 'nfe', xml: '<x/>' }]) {
+    await assert.rejects(() => ClientFactory.createCalculator(async () => Response.json(payload)).gerarXml('nfe', roc), /Resposta inesperada/);
   }
   const failure = ClientFactory.createCalculator(async () => Response.json({ error: { code: 'INVALID_ROC', message: 'Um item obrigatório.', details: [{ field: 'objetos' }] }, nest_step: 'Corrigir ROC' }, { status: 422 }));
-  await assert.rejects(() => failure.gerarXmlBpe(roc), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_ROC' && error.nextStep === 'Corrigir ROC' && error.details[0].field === 'objetos');
+  await assert.rejects(() => failure.gerarXml('cte', roc), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_ROC' && error.nextStep === 'Corrigir ROC' && error.details[0].field === 'objetos');
 });
 
 test('RTC-036 cliente observabilidade preserva estados e rejeita contrato inválido', async () => {
