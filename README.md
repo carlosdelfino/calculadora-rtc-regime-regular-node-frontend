@@ -20,6 +20,13 @@ Na aba **Regime geral**, **Executar lote misto** envia sete itens ao endpoint de
 
 Validação: `npm test` e `npm run test:e2e` (RTC-036). É um port incremental de homologação: acumula violações estruturais VAL, mapeia os REG/CAL de negócio já implementados com ponteiros por campo e estado por categoria do Java; erros de negócio retornam o primeiro por item, como o Java.
 
+## Pacote 21 — exemplos alinhados ao Java 1.8.0 (0.19.0)
+
+Na aba **Regime geral**, o cenário **Alíquotas de referência 2027 (catálogo)**
+mostra a CBS de 10,4% sem alíquotas nominais; os cenários de nominais e de IS
+sobre cigarro passaram para 2028. Consultas de IS usam a vigência 2027-03-01 e
+a versão da base exibida é V0078. Verificação: `npm run test:e2e` (RTC-034).
+
 ## Pacote 20 — validação XML (0.18.0)
 
 A opção **Validar XML (XSD)** da aba **Operacional** escolhe documento
@@ -262,6 +269,7 @@ Siga os documentos do monorepo:
 
 | Data | Versão | Descrição |
 |---|---|---|
+| 2026-12-31 | 0.19.0 | Exemplos do regime geral, IS e versão da base alinhados ao Java 1.8.0 |
 | 2026-12-31 | 0.18.0 | Validação XML (XSD) na aba Operacional com regra e posição do erro; RTC-054 |
 | 2026-12-31 | 0.17.0 | Geração XML por documento na aba Operacional (NF-e, NF3e, BPe TM e CT-e inválido); RTC-052 |
 | 2026-12-30 | 0.16.0 | Exemplos editáveis de BPe simples, compra governamental e rejeição de dois itens; cliente tipado e RTC-050 |

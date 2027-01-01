@@ -241,7 +241,7 @@ test('RTC-029 auxiliares: nomenclatura, validador NBS, alíquota e catálogos', 
   // catálogos
   await page.getByLabel('Listagem', { exact: true }).selectOption('versao');
   await page.getByRole('button', { name: 'Listar' }).click();
-  await expect(resultado.locator('.base-results')).toContainText('V0074');
+  await expect(resultado.locator('.base-results')).toContainText('V0078');
   await page.getByLabel('Listagem', { exact: true }).selectOption('dfe');
   await page.getByRole('button', { name: 'Listar' }).click();
   await expect(resultado.locator('output').first()).toContainText('grupos de DF-e');
@@ -296,9 +296,13 @@ test('RTC-034 regime-geral: apuração integral, nominais e erros de validação
   await expect(resultado.locator('.base-results')).toContainText('0.9');
   await expect(resultado.locator('.base-results')).toContainText('0.1');
   await expect(resultado.getByText('LC 214/2025').first()).toBeVisible();
-  // alíquotas nominais 2027 marcam o item como simulado
+  // 2027: alíquotas de referência do catálogo (Java 1.8.0), sem nominais
   await page.getByText('Cenários restauráveis').click();
-  await page.getByRole('button', { name: 'Alíquotas nominais 2027 (simulado)' }).click();
+  await page.getByRole('button', { name: 'Alíquotas de referência 2027 (catálogo)' }).click();
+  await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
+  await expect(resultado.locator('.base-results')).toContainText('10.4');
+  // alíquotas nominais 2028 marcam o item como simulado
+  await page.getByRole('button', { name: 'Alíquotas nominais 2028 (simulado)' }).click();
   await page.getByRole('button', { name: 'Apurar tributos', exact: true }).click();
   await expect(resultado.locator('.base-results')).toContainText('Simulado');
   // erro de negócio: NCM e NBS simultâneos → 422

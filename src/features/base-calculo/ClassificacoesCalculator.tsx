@@ -28,7 +28,7 @@ const cenarios = [
   { label: 'Medicamentos (200032) · redução de 60%', conjunto: 'cbs-ibs', cClassTrib: '200032', data: '2026-01-01', sigla: 'NFS-e' },
   { label: 'Tributação integral (000001) · NFS-e', conjunto: 'cbs-ibs', cClassTrib: '000001', data: '2026-01-01', sigla: 'NFS-e' },
   { label: 'Simples Nacional sem receita bruta (410002)', conjunto: 'cbs-ibs', cClassTrib: '410002', data: '2026-08-07', sigla: 'NF-e' },
-  { label: 'Imposto Seletivo (000001) · 2027', conjunto: 'is', cClassTrib: '000001', data: '2027-01-01', sigla: 'NF-e' },
+  { label: 'Imposto Seletivo (000001) · 2027', conjunto: 'is', cClassTrib: '000001', data: '2027-03-01', sigla: 'NF-e' },
   { label: 'Classificação inexistente · erro 404', conjunto: 'cbs-ibs', cClassTrib: '999999', data: '2026-01-01', sigla: 'NF-e' },
 ] as const;
 

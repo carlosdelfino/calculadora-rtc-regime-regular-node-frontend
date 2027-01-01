@@ -20,12 +20,16 @@ const cenarios: Record<string, RegimeGeralInput> = {
     municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2026-01-15T10:00:00',
     itens: [{ numero: 1, ncm: '04011010', cst: '000', cClassTrib: '000001', baseCalculo: '100.00' }],
   },
-  'Alíquotas nominais 2027 (simulado)': {
+  'Alíquotas de referência 2027 (catálogo)': {
     municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2027-06-01T00:00:00',
+    itens: [{ numero: 1, ncm: '04011010', cst: '000', cClassTrib: '000001', baseCalculo: '100.00' }],
+  },
+  'Alíquotas nominais 2028 (simulado)': {
+    municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2028-06-01T00:00:00',
     itens: [{ numero: 1, ncm: '04011010', cst: '000', cClassTrib: '000001', baseCalculo: '100.00', aliquotasNominais: { cbs: 9, ibsEstadual: 0.5, ibsMunicipal: 0.5 } }],
   },
-  'Imposto Seletivo sobre cigarro (2027)': {
-    municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2027-06-01T00:00:00',
+  'Imposto Seletivo sobre cigarro (2028)': {
+    municipio: 2611606, uf: 'PE', tpDoc: 55, dhFatoGerador: '2028-06-01T00:00:00',
     itens: [{
       numero: 1, ncm: '24021000', cst: '000', cClassTrib: '000001', baseCalculo: '200.00',
       impostoSeletivo: { cst: '000', cClassTrib: '000001', baseCalculo: '200.00', quantidade: '10', unidade: 'UN' },
@@ -137,7 +141,7 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
             <label>Quantidade<input name="quantidade" inputMode="decimal" defaultValue={item0.quantidade} /></label>
             <label>Unidade<input name="unidade" defaultValue={item0.unidade} /></label>
           </div>
-          <h3>Simulação de alíquotas nominais (a partir de 2027)</h3>
+          <h3>Simulação de alíquotas nominais (a partir de 2028)</h3>
           <div className="fields">
             <label>Informar nominais?<select aria-label="Informar nominais" name="simulado" defaultValue={item0.aliquotasNominais ? 'sim' : 'nao'}><option value="nao">Não</option><option value="sim">Sim</option></select></label>
             <label>CBS %<input name="aliqCbs" inputMode="decimal" defaultValue={String(item0.aliquotasNominais?.cbs ?? 9)} /></label>
@@ -179,7 +183,7 @@ export function RegimeGeralCalculator({ onBusyChange }: { onBusyChange: (busy: b
       {is?.memoriaCalculo && <details><summary>Memória de cálculo (IS)</summary><p>{is.memoriaCalculo}</p></details>}
       {saida && <details><summary>Ver contrato JSON</summary><pre>{JSON.stringify(saida, null, 2)}</pre></details>}
       {!saida && !error && <p>Execute uma apuração ou restaure um cenário para ver o resultado.</p>}
-      <hr /><h3>Política desta operação</h3><p>O backend resolve a classificação tributária, o tratamento vigente e as alíquotas publicadas do catálogo Flyway, avaliando as expressões do tratamento com decimais exatos — sem eval. NCM e NBS são mutuamente exclusivos; o documento fiscal define a nomenclatura exigida. Em 2027+ as alíquotas nominais são obrigatórias para CSTs do grupo IBS/CBS e marcam o item como simulado.</p>
+      <hr /><h3>Política desta operação</h3><p>O backend resolve a classificação tributária, o tratamento vigente e as alíquotas publicadas do catálogo Flyway, avaliando as expressões do tratamento com decimais exatos — sem eval. NCM e NBS são mutuamente exclusivos; o documento fiscal define a nomenclatura exigida. Até 2027 as alíquotas de referência vêm do catálogo (em 2027: CBS 10,4%, IBS UF/Mun 0,05%) e não podem ser informadas; a partir de 2028 as alíquotas nominais são obrigatórias para CSTs do grupo IBS/CBS e marcam o item como simulado (regra do Java 1.8.0).</p>
       <a href="/swagger">Swagger</a> · <a href="/redoc">ReDoc</a> · <a href="/openapi.json">OpenAPI</a>
     </aside>
   </section>;
