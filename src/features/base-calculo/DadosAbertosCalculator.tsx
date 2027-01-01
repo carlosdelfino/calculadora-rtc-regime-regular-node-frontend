@@ -108,7 +108,7 @@ export function DadosAbertosCalculator({ onBusyChange }: { onBusyChange: (busy: 
       {saida?.tipo === 'ncm' && <dl className="base-results">
         <div><dt>Tributado pelo IS</dt><dd><output>{saida.valor.tributadoPeloImpostoSeletivo ? 'sim' : 'não'}</output></dd></div>
         <div><dt>Alíquota ad valorem</dt><dd><output>{saida.valor.aliquotaAdValorem ?? '—'}</output></dd></div>
-        <div><dt>Alíquota ad rem</dt><dd><output>{saida.valor.aliquotaAdRem === null ? '—' : `${saida.valor.aliquotaAdRem} ${saida.valor.unidade ?? ''}`}</output></dd></div>
+        <div><dt>Alíquota ad rem</dt><dd><output>{saida.valor.aliquotaAdRem !== null ? `${saida.valor.aliquotaAdRem} ${saida.valor.unidade ?? ''}` : saida.valor.temAliquotaAdRem ? `não definida em lei (${saida.valor.unidade ?? 'sem unidade'})` : '—'}</output></dd></div>
         <div><dt>Capítulo / posição</dt><dd><output>{saida.valor.capitulo ?? '—'} / {saida.valor.posicao ?? '—'}</output></dd></div>
         <div><dt>Item</dt><dd><output>{saida.valor.item ?? '—'}</output></dd></div>
       </dl>}
