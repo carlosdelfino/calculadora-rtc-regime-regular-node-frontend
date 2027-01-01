@@ -173,7 +173,7 @@ test('RTC-024 dados abertos consulta NCM tributado e lista NBS aplicáveis', asy
   await page.getByRole('button', { name: 'Dados abertos', exact: true }).click();
   await page.getByRole('button', { name: 'Consultar', exact: true }).click();
   await expect(page.locator('output').first()).toHaveText('sim');
-  await expect(page.locator('.base-results')).toContainText('21.3 VN');
+  await expect(page.locator('.base-results')).toContainText('não definida em lei (VN)');
   await page.getByLabel('Listagem', { exact: true }).selectOption('aplicaveis');
   await page.getByRole('button', { name: 'Listar' }).click();
   await expect(page.locator('output').first()).toContainText('NBS');
