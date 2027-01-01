@@ -76,7 +76,7 @@ export function DadosAbertosCalculator({ onBusyChange }: { onBusyChange: (busy: 
               <option value="nbs">NBS (serviço)</option>
             </select></label>
             <label>Código<input name="codigo" pattern="[0-9]+" defaultValue={consulta === 'ncm' ? '24021000' : '115021000'} required /></label>
-            <label>Data<input name="dataConsulta" type="date" defaultValue={consulta === 'ncm' ? '2027-01-01' : '2026-01-01'} required /></label>
+            <label>Data<input name="dataConsulta" type="date" defaultValue={consulta === 'ncm' ? '2027-03-01' : '2026-01-01'} required /></label>
           </div>
           <button type="submit">{pending ? 'Consultando…' : 'Consultar'}</button>
         </fieldset>
